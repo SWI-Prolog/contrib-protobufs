@@ -10,6 +10,9 @@
 
 :- module(test_read, [test_read_main/0]).
 
+:- asserta(user:file_search_path(protobufs, library(ext/protobufs/protobufs/gen_pb/include))).
+:- asserta(user:file_search_path(protobufs, '.')).
+
 :- encoding(utf8).
 
 :- if(true). % TODO: Remove (these directives are only for debugging).
@@ -23,11 +26,11 @@
 :- use_module(library(debug), [assertion/1]).
 :- use_module(library(protobufs)).
 :- use_module(test_templates).
-:- use_module(test_pb).
-:- use_module(test2_pb).
-:- use_module(google/protobuf/unittest_pb).
-:- use_module(google/protobuf/unittest_import_pb).
-:- use_module(google/protobuf/unittest_import_public_pb).
+:- ensure_loaded(test_pb).
+:- ensure_loaded(test2_pb).
+:- ensure_loaded(google/protobuf/unittest_pb).
+:- ensure_loaded(google/protobuf/unittest_import_pb).
+:- ensure_loaded(google/protobuf/unittest_import_public_pb).
 
 % Not needed because we're using plunit:
 % :- set_prolog_flag(optimise_debug, false). % ensure assertion/1 is executed

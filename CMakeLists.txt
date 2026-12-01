@@ -40,13 +40,13 @@ add_index(protobufs bootstrap/protoc-gen-swipl)
 
 swipl_plugin(
     protoc-gen-swipl-subdir
-    PL_LIB_SUBDIR protobufs/gen_pb/google/protobuf
-    PL_LIBS       bootstrap/gen_pb/google/protobuf/descriptor_pb.pl)
+    PL_LIB_SUBDIR protobufs/gen_pb/include/google/protobuf
+    PL_LIBS       bootstrap/gen_pb/include/google/protobuf/descriptor_pb.pl)
 
 swipl_plugin(
     protoc-gen-swipl-subdir2
-        PL_LIB_SUBDIR protobufs/gen_pb/google/protobuf/compiler
-        PL_LIBS       bootstrap/gen_pb/google/protobuf/compiler/plugin_pb.pl)
+        PL_LIB_SUBDIR protobufs/gen_pb/include/google/protobuf/compiler
+        PL_LIBS       bootstrap/gen_pb/include/google/protobuf/compiler/plugin_pb.pl)
 
 swipl_examples(
                some_message.proto

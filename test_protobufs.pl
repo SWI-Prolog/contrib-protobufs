@@ -44,10 +44,13 @@
         [ test_protobufs/0
         ]).
 
+:- asserta(user:file_search_path(protobufs, library(ext/protobufs/protobufs/gen_pb/include))).
+:- asserta(user:file_search_path(protobufs, '.')).
+
 :- use_module(library(plunit)).
 
 :- use_module(library(protobufs)).
-:- use_module(library(protobufs/gen_pb/google/protobuf/descriptor_pb)).
+:- ensure_loaded(protobufs(google/protobuf/descriptor_pb)).
 :- use_module(library(lists)).
 :- use_module(library(apply)).
 
