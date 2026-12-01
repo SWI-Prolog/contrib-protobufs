@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.15)
 project(swipl-protobufs)
 
 AC_CHECK_HEADERS(sys/types.h)
@@ -34,7 +34,7 @@ option(TEST_PROTOBUFS_INTEROP
        OFF)
 
 # download protoc from
-# https://github.com/protocolbuffers/protobuf/releases?q=v30.2
+# https://github.com/protocolbuffers/protobuf/releases?q=v36.2
 # TODO: also check for C++ required files for testing interoperability
 #       - currently, the tests will jut fail if the required files are missing.
 
@@ -43,16 +43,18 @@ option(TEST_PROTOBUFS_INTEROP
 # ********************************************************
 # (plus the comment in bootstrap/READMEN.md)
 
-set(PROTOC_VERSION "30.2")
+set(PROTOC_VERSION "36.2")
 
 if((BUILD_TESTING AND TEST_PROTOBUFS_PROTOC) OR
    BUILD_PROTOBUFS_PROTOC OR
    UPDATE_PROTOBUFS_PB)
   include(FetchContent)
 
+  # TODO: check that this is a Linux system
+
   set(download_name "download_protobuf_compiler")
   set(protoc_url "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/protoc-${PROTOC_VERSION}-linux-x86_64.zip")
-  message(DEBUG "Downloading ${download_name} from from ${protoc_url}")
+  message(INFO "Downloading ${download_name} from from ${protoc_url}")
 
   FetchContent_Declare(
     "${download_name}"   # TODO: URL_HASH ...
@@ -73,11 +75,8 @@ swipl_plugin(
     C_INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}"
     PL_LIBS protobufs.pl)
 
-configure_file(config.h.cmake config.h)
-
-# The following swipl_plugin() doesn't work because protoc-gen-swipl
-# has to be marked executable. So, create this "swipl_plugin" using
-# install_src().
+# The following swipl_plugin doesn't work because protoc-gen-swipl has to be marked
+# executable. So, just create this "swipl_plugin" by hand:
 #    swipl_plugin(
 #        protoc-gen-swipl
 #        PL_LIB_SUBDIR protobufs
@@ -224,7 +223,7 @@ if(BUILD_TESTING AND TEST_PROTOBUFS_PROTOC)
       message(WARNING "protoc: ${PROG_PROTOC}")
       message(WARNING "python3_protobuf: ${python3_protobuf}")
   endif()
-  endif()
+ endif()
 else()
   if(BUILD_TESTING)
     # message("Some ${SWIPL_PKG} tests not run because TEST_PROTOBUFS_PROTOC not set")

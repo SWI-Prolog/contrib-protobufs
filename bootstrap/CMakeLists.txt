@@ -5,27 +5,20 @@ project(swipl-protobufs)
 # git@github.com:SWI-Prolog/swipl-devel.git and that the swipl
 # executable has been built (see ../../../CMAKE.md).
 
-# Assumes that you have downloaded
+# This downloads the Google protobuf tarball and uses
+# its executable and `*.proto` files.
+
+# Alternatively, you can download
 # https://github.com/protocolbuffers/protobuf (or
 # git@github.com:protocolbuffers/protobuf.git) and built it following
-# the instructions. If you prefer to install (either by installing
-# the package `protobuf-compiler` the main Ubuntu or Debian
-# respository, or from
-# https://developers.google.com/protocol-buffers/docs/downloads), that
-# should work with some tweaking of things like PROTOC.
+# the instructions. Or you can install it either by using the package
+# `protobuf-compiler` from the main Ubuntu or Debian respository, or
+# from https://developers.google.com/protocol-buffers/docs/downloads);
+# but that would require some tweaking of things like `PROG_PROTOC`.
 
-# This has been run on Ubuntu 20.0.4. It will probably run on other
-# Linuxes.  It has not been tried on Windows, except to ensure that
-# the C code compiles with MSVC.
-
-# Flow of commands / files:
-#   for F in compiler/plugin descritor:
-#     protoc --descriptor_set_out      <$F.proto          >$F.proto.wire
-#     descriptor_proto.pl              <$F.proto.wire     >$F.proto.segment
-#     protoc --decode                  <$F.proto.wire     >$F.proto.wiredump
-#     protoc --decode_raw              <$F.proto.wire     >$F.proto.wirerawdump
-#     parse_descriptor_proto_dump.pl   <$F.proto.wiredump >$F.proto.parse
-#     protoc --plugin=protoc-gen-swipl <$F.proto          >$F_pb.pl
+# This has been run on Debian GNU/Linux 12 (bookworm). It will
+# probably run on other Linuxes.  It has not been tried on Windows,
+# except to ensure that the C code compiles with MSVC.
 
 if(UPDATE_PROTOBUFS_PB AND NOT BUILD_PROTOBUFS_PROTOC)
   message(WARNING "Setting BUILD_PROTOBUFS_PROTOC=ON because UPDATE_PROTOBUFS_PB=${UPDATE_PROTOBUFS_PB}")
@@ -33,7 +26,7 @@ if(UPDATE_PROTOBUFS_PB AND NOT BUILD_PROTOBUFS_PROTOC)
 endif()
 
 if(NOT BUILD_PROTOBUFS_PROTOC)
-  return()
+  return()  # TODO: ../CMakeLists.txt wastes some work in this situation
 endif()
 
 message(DEBUG "build=${BUILD_PROTOBUFS_PROTOC} CmakeLists.txt<bootstrap> ${CMAKE_MODULE_PATH}")
@@ -85,12 +78,12 @@ add_custom_command(
          "${gen_pb_binary_dir}/include/google/protobuf/compiler/plugin.proto"
   COMMAND cmake -E copy_directory "${download_base}/include"
                                   "${gen_pb_binary_dir}/include"
-  # COMMAND cmake -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/gen_pb"
-  #                                 "${CMAKE_CURRENT_BINARY_DIR}/gen_pb"
   DEPENDS "${download_base}/include/google/protobuf/descriptor.proto"
           "${download_base}/include/google/protobuf/compiler/plugin.proto"
           # home/library/ext/protobufs/bootstrap/gen_pb/include/google/protobuf/descriptor_pb.pl
 )
+
+# Process the two .proto files required by protoc
 
 foreach(in_proto_stem "descriptor" "compiler/plugin")
   string(REGEX REPLACE "/" "_" in_proto_flat "${in_proto_stem}")
@@ -111,63 +104,6 @@ foreach(in_proto_stem "descriptor" "compiler/plugin")
     VERBATIM
   )
 
-  add_custom_command(  # Only used during initial bootstrap
-    COMMENT "wire_to_wiredump ${in_path}"
-    COMMAND cmake -E env
-                  "${prog_protoc}"
-                  "--proto_path=${gen_pb_binary_dir}/include"
-                  --decode=google.protobuf.FileDescriptorSet
-                  google/protobuf/descriptor.proto
-                  < "${in_path}.wire"
-                  > "${in_path}.wiredump"
-    OUTPUT "${in_path}.wiredump"
-    DEPENDS "${prog_protoc}"
-            "${in_path}.wire"
-    VERBATIM
-  )
-
-  add_custom_command(  # Only used during initial bootstrap
-    COMMENT "wire_to_segment ${in_path}"
-    COMMAND cmake -E env
-                  "${PROG_SWIPL}"
-                  "${CMAKE_CURRENT_SOURCE_DIR}/descriptor_proto.pl"
-                  < "${in_path}.wire"
-                  > "${in_path}.segment"
-    OUTPUT "${in_path}.segment"
-    DEPENDS ${PROG_SWIPL} core prolog_home protobufs
-            "${in_path}.wire"
-            "${CMAKE_CURRENT_SOURCE_DIR}/descriptor_proto.pl"
-            "${CMAKE_CURRENT_SOURCE_DIR}/descriptor_proto_expand.pl"
-    VERBATIM
-  )
-
-  add_custom_command(  # Only used during initial bootstrap
-    COMMENT "wiredump_to_parse ${in_path}"
-    OUTPUT "${in_path}.parse"
-    COMMAND cmake -E env
-                  "${PROG_SWIPL}"
-                  -g "parse_wiredump(\'${in_path}.wiredump\')"
-                  -g halt
-                  "${CMAKE_CURRENT_SOURCE_DIR}/parse_descriptor_proto_dump.pl"
-                  > "${in_path}.parse"
-    DEPENDS ${PROG_SWIPL} core prolog_home protobufs
-            "${in_path}.wiredump"
-            "${CMAKE_CURRENT_SOURCE_DIR}/parse_descriptor_proto_dump.pl"
-    VERBATIM
-  )
-
-  add_custom_command(  # Only used during initial bootstrap
-    COMMENT "wire_to_wirerawdump ${in_path}"
-    OUTPUT "${in_path}.wirerawdump"
-    COMMAND cmake -E env
-                  "${PROG_PROTOC}"
-                  --decode_raw
-                  < "${in_path}.wire"
-                  > "${in_path}.wirerawdump"
-    DEPENDS ${PROG_PROTOC} "${in_path}.wire"
-    VERBATIM
-  )
-
   add_custom_command(
     COMMENT "proto_to_pb ${in_path}"
     # COMMAND cmake -E env ${prog_protoc} --version
@@ -182,7 +118,8 @@ foreach(in_proto_stem "descriptor" "compiler/plugin")
                   "${in_path}"
 
     # The "package" statement in the .proto file specifies where the
-    # file is generated ... check that it's where expected:
+    # file is generated ... check that it's where expected
+    # TODO: is there a better way of verifying?
     COMMAND cmake -E copy "${bin_path_pb}" "${bin_path_pb}-copy"  # Check file exists
     COMMAND cmake -E rm "${bin_path_pb}-copy"
     OUTPUT "${bin_path_pb}"
@@ -193,20 +130,64 @@ foreach(in_proto_stem "descriptor" "compiler/plugin")
             ${prog_protoc}
     VERBATIM)
 
-  add_custom_target(
-    "protobufs_bootstrap_pb_${in_proto_flat}" ALL
-    COMMENT "protobufs bootstrap - make {$in_proto_stem}_pb.pl"
-    DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/config_$<CONFIG>.txt"
-            "${CMAKE_CURRENT_BINARY_DIR}/protoc-gen-swipl.wrap" # TODO: not needed?
-            # "${in_path}"
-            # "${in_path}.wire"
-            # "${in_path}.wiredump"
-            # "${in_path}.wirerawdump"
-            # "${in_path}.segment"
-            # "${in_path}.parse"
-            "${bin_path_pb}"
+  add_custom_command(  # Obsolete unless an initial bootstrap is needed
+    COMMENT "wire_to_wiredump ${in_path}"
+    COMMAND cmake -E env
+                  "${prog_protoc}"
+                  "--proto_path=${gen_pb_binary_dir}/include"
+                  --decode=google.protobuf.FileDescriptorSet
+                  google/protobuf/descriptor.proto
+                  < "${in_path}.wire"
+                  > "${in_path}.wiredump"
+    OUTPUT "${in_path}.wiredump"
+    DEPENDS "${prog_protoc}"
+            "${in_path}.wire"
+    VERBATIM
   )
-  if(UPDATE_PROTOBUFS_PB)
+
+  add_custom_command(  # Obsolete unless an initial bootstrap is needed
+    COMMENT "wire_to_segment ${in_path}"
+    COMMAND cmake -E env
+                  "${PROG_SWIPL}"
+                  "${CMAKE_CURRENT_SOURCE_DIR}/descriptor_proto.pl"
+                  < "${in_path}.wire"
+                  > "${in_path}.segment"
+    OUTPUT "${in_path}.segment"
+    DEPENDS ${PROG_SWIPL} core prolog_home protobufs
+            "${in_path}.wire"
+            "${CMAKE_CURRENT_SOURCE_DIR}/descriptor_proto.pl"
+            "${CMAKE_CURRENT_SOURCE_DIR}/descriptor_proto_expand.pl"
+    VERBATIM
+  )
+
+  add_custom_command(  # Obsolete unless an initial bootstrap is needed
+    COMMENT "wiredump_to_parse ${in_path}"
+    OUTPUT "${in_path}.parse"
+    COMMAND cmake -E env
+                  "${PROG_SWIPL}"
+                  -g "parse_wiredump(\'${in_path}.wiredump\')"
+                  -g halt
+                  "${CMAKE_CURRENT_SOURCE_DIR}/parse_descriptor_proto_dump.pl"
+                  > "${in_path}.parse"
+    DEPENDS ${PROG_SWIPL} core prolog_home protobufs
+            "${in_path}.wiredump"
+            "${CMAKE_CURRENT_SOURCE_DIR}/parse_descriptor_proto_dump.pl"
+    VERBATIM
+  )
+
+  add_custom_command(  # Obsolete unless an initial bootstrap is needed
+    COMMENT "wire_to_wirerawdump ${in_path}"
+    OUTPUT "${in_path}.wirerawdump"
+    COMMAND cmake -E env
+                  "${PROG_PROTOC}"
+                  --decode_raw
+                  < "${in_path}.wire"
+                  > "${in_path}.wirerawdump"
+    DEPENDS ${PROG_PROTOC} "${in_path}.wire"
+    VERBATIM
+  )
+
+if(UPDATE_PROTOBUFS_PB)
     set(src_path_pb "${CMAKE_CURRENT_SOURCE_DIR}/gen_pb/include/google/protobuf/${in_proto_stem}_pb.pl")
 
     add_custom_target(
@@ -214,10 +195,10 @@ foreach(in_proto_stem "descriptor" "compiler/plugin")
       COMMENT "copy built ${in_proto_stem}_pb.pl to source tree"
       DEPENDS "${bin_path_pb}"
       # Create qlf file to check for errors
-      # COMMAND ${PROG_SWIPL} --undefined=error --verbose=false
-      #      -p "protobuf='library(ext/protobufs/protobufs/gen_pb)'"
-      #      -o "${bin_path_pb}.qlf"
-      #      -c "${bin_path_pb}"
+      COMMAND ${PROG_SWIPL} --undefined=error --verbose=false
+           -p "protobufs='library(ext/protobufs/protobufs/gen_pb/include)'"
+           -o "${bin_path_pb}.qlf"
+           -c "${bin_path_pb}"
       COMMAND cmake -E copy
                     "${bin_path_pb}"
                     "${src_path_pb}"

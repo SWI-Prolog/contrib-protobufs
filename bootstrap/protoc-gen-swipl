@@ -293,14 +293,15 @@ expand_file_impl(File) :-
                     dependency:        []-File_dependency,
                     public_dependency: []-_,
                     weak_dependency:   []-_,
+                    option_dependency:  []-_,
                     message_type:      []-File_message_type,
                     enum_type:         []-File_enum_type,
                     service:           []-_,
-                    extension:         []              -_,
+                    extension:         []-_,
                     options:           '.google.protobuf.FileOptions'{}-File_options,
                     source_code_info:  ''-_,
-                    syntax:            ''              -_,
-                    edition:           ''              -_
+                    syntax:            ''-_,
+                    edition:           ''-_
                    }),
     % TODO: is there anything in File_options that we should check?
     % TODO: do anything with File_dependency? (which is a list)
@@ -345,7 +346,8 @@ expand_DescriptorProto(Fqn, MessageType) :-
                     oneof_decl:      []-MessageType_oneof_decl,
                     options:         '.google.protobuf.MessageOptions'{map_entry:false}-MessageType_options,
                     reserved_range:  []-_,
-                    reserved_name:   []-_
+                    reserved_name:   []-_,
+                    visibility:      0 -_
                    }),
     add_to_fqn(Fqn, MessageType_name, FqnName),
     fqn_no_dot(FqnName, FqnNameNoDot),
@@ -492,7 +494,8 @@ expand_EnumDescriptorProto(Fqn, EnumType) :-
                     value:          []-EnumType_value,
                     options:        _ -_,
                     reserved_range: _ -_,
-                    reserved_name:  _ -_
+                    reserved_name:  _ -_,
+                    visibility:     0 -_
                    }),
     add_to_fqn(Fqn, EnumType_name, FqnName),
     output_fact(proto_meta_enum_type(FqnName, Fqn, EnumType_name)),

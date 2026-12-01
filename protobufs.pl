@@ -1349,7 +1349,7 @@ proto_meta_enum_value_(ContextType, EnumValue, IntValue) :-
     ).
 
 :- if(current_prolog_flag(protobufs_protoc_debug,true)).
-proto_meta_enumerror(_ContextType, _EnumValue, IntValue) :-
+proto_meta_enum_error(_ContextType, _EnumValue, IntValue) :-
     IntValue = 0.
 :- else.
 proto_meta_enum_error(ContextType, EnumValue, IntValue) :-
@@ -1441,39 +1441,53 @@ convert_segment_packed('TYPE_SINT64', _ContextType, Tag, Segment0, Values) =>
 %                        tag=Tag,
 %                        values=Values)).
 
-:- det(convert_segment/5).
 %! convert_segment(+Type:atom, +ContextType:atom, Tag:atom, ?Segment, ?Value) is det.
 % Compute an appropriate =Value= from the combination of descriptor
 % "type" (in =Type=) and a =Segment=.
 % Reversible on =Segment=, =Values=.
-convert_segment('TYPE_DOUBLE', _ContextType, Tag, Segment0, Value) =>
+
+convert_segment(Type, ContextType, Tag, Segment0, Value) :-
+    (   convert_segment_(Type, ContextType, Tag, Segment0, Value)
+    *-> true
+    ;   convert_segment_error(Type, Tag, Value)
+    ).
+
+:- if(current_prolog_flag(protobufs_protoc_debug,true)).
+convert_segment_error(Type, Tag, Value) :-
+    Value = unknown(Type, Tag).
+:- else.
+convert_segment_error(Type, Tag) :-
+    representation_error(unknown(Type, Tag)).
+:- endif.
+
+convert_segment_('TYPE_DOUBLE', _ContextType, Tag, Segment0, Value) =>
     Segment = fixed64(Tag,Int64),
     int64_float64_when(Int64, Value),
     segment_convert(Segment0, Segment), !.
-convert_segment('TYPE_FLOAT', _ContextType, Tag, Segment0, Value) =>
+convert_segment_('TYPE_FLOAT', _ContextType, Tag, Segment0, Value) =>
     Segment = fixed32(Tag,Int32),
     int32_float32_when(Int32, Value),
     segment_convert(Segment0, Segment), !.
-convert_segment('TYPE_INT64', _ContextType, Tag, Segment0, Value) =>
+convert_segment_('TYPE_INT64', _ContextType, Tag, Segment0, Value) =>
     Segment = varint(Tag,Value0),
     uint64_int64_when(Value0, Value),
     segment_convert(Segment0, Segment), !.
-convert_segment('TYPE_UINT64', _ContextType, Tag, Segment0, Value) =>
+convert_segment_('TYPE_UINT64', _ContextType, Tag, Segment0, Value) =>
     Segment = varint(Tag,Value),
     segment_convert(Segment0, Segment), !.
-convert_segment('TYPE_INT32', _ContextType, Tag, Segment0, Value) =>
+convert_segment_('TYPE_INT32', _ContextType, Tag, Segment0, Value) =>
     Segment = varint(Tag,Value0),
     varint_int32_when(Value0, Value),
     segment_convert(Segment0, Segment), !.
-convert_segment('TYPE_FIXED64', _ContextType, Tag, Segment0, Value) =>
+convert_segment_('TYPE_FIXED64', _ContextType, Tag, Segment0, Value) =>
     Segment = fixed64(Tag,Value0),
     uint64_int64_when(Value, Value0),
     segment_convert(Segment0, Segment), !.
-convert_segment('TYPE_FIXED32', _ContextType, Tag, Segment0, Value) =>
+convert_segment_('TYPE_FIXED32', _ContextType, Tag, Segment0, Value) =>
     Segment = fixed32(Tag,Value0),
     uint32_int32_when(Value, Value0),
     segment_convert(Segment0, Segment), !.
-convert_segment('TYPE_BOOL', _ContextType, Tag, Segment0, Value) =>
+convert_segment_('TYPE_BOOL', _ContextType, Tag, Segment0, Value) =>
     Segment = varint(Tag,Value0),
     int_bool_when(Value0, Value),
     segment_convert(Segment0, Segment), !.
@@ -1484,7 +1498,7 @@ convert_segment('TYPE_BOOL', _ContextType, Tag, Segment0, Value) =>
 %     ->  atom_string(Value, ValueStr)
 %     ;   Value = ValueStr
 %     ).
-convert_segment('TYPE_STRING', _ContextType, Tag, Segment0, Value) =>
+convert_segment_('TYPE_STRING', _ContextType, Tag, Segment0, Value) =>
     % TODO: option to control whether to use atom_string(Value,ValueStr)
     Segment = string(Tag,Value),
     (   segment_convert(Segment0, Segment)
@@ -1494,7 +1508,7 @@ convert_segment('TYPE_STRING', _ContextType, Tag, Segment0, Value) =>
     ->  syntax_error(illegal_utf8_sequence)
     ;   fail
     ).
-convert_segment('TYPE_GROUP', ContextType, Tag, Segment0, Value) =>
+convert_segment_('TYPE_GROUP', ContextType, Tag, Segment0, Value) =>
     Segment = group(Tag,MsgSegments),
     % TODO: combine with TYPE_MESSAGE code:
     (   nonvar(Value)
@@ -1506,7 +1520,7 @@ convert_segment('TYPE_GROUP', ContextType, Tag, Segment0, Value) =>
         maplist(segment_to_term(ContextType, MaxDepth), MsgSegments, MsgFields),
         combine_fields(MsgFields, ContextType{}, Value)
     ), !.
-convert_segment('TYPE_MESSAGE', ContextType, Tag, Segment0, Value) =>
+convert_segment_('TYPE_MESSAGE', ContextType, Tag, Segment0, Value) =>
     Segment = message(Tag,MsgSegments),
     (   nonvar(Value)
     ->  dict_pairs(Value, _, FieldValues),
@@ -1517,40 +1531,32 @@ convert_segment('TYPE_MESSAGE', ContextType, Tag, Segment0, Value) =>
         maplist(segment_to_term(ContextType, MaxDepth), MsgSegments, MsgFields),
         combine_fields(MsgFields, ContextType{}, Value)
     ), !.
-convert_segment('TYPE_BYTES', _ContextType, Tag, Segment0, Value) =>
+convert_segment_('TYPE_BYTES', _ContextType, Tag, Segment0, Value) =>
     Segment = length_delimited(Tag,Value),
     segment_convert(Segment0, Segment), !.
-convert_segment('TYPE_UINT32', _ContextType, Tag, Segment0, Value) =>
+convert_segment_('TYPE_UINT32', _ContextType, Tag, Segment0, Value) =>
     Segment = varint(Tag,Value),
     segment_convert(Segment0, Segment), !.
-convert_segment('TYPE_ENUM', ContextType, Tag, Segment0, Value) =>
+convert_segment_('TYPE_ENUM', ContextType, Tag, Segment0, Value) =>
     Segment = varint(Tag,Value0),
     convert_enum(ContextType, Value, Value0), % TODO: negative values: https://github.com/SWI-Prolog/contrib-protobufs/issues/9
     segment_convert(Segment0, Segment), !.
-convert_segment('TYPE_SFIXED32', _ContextType, Tag, Segment0, Value) =>
+convert_segment_('TYPE_SFIXED32', _ContextType, Tag, Segment0, Value) =>
     Segment = fixed32(Tag,Value),
     segment_convert(Segment0, Segment), !.
-convert_segment('TYPE_SFIXED64', _ContextType, Tag, Segment0, Value) =>
+convert_segment_('TYPE_SFIXED64', _ContextType, Tag, Segment0, Value) =>
     Segment = fixed64(Tag,Value),
     segment_convert(Segment0, Segment), !.
-convert_segment('TYPE_SINT32', _ContextType, Tag, Segment0, Value) =>
+convert_segment_('TYPE_SINT32', _ContextType, Tag, Segment0, Value) =>
     Segment = varint(Tag,Value0),
     int64_zigzag_when(Value, Value0),
     segment_convert(Segment0, Segment), !.
-convert_segment('TYPE_SINT64', _ContextType, Tag, Segment0, Value) =>
+convert_segment_('TYPE_SINT64', _ContextType, Tag, Segment0, Value) =>
     Segment = varint(Tag,Value0),
     int64_zigzag_when(Value, Value0),
     segment_convert(Segment0, Segment), !.
-convert_segment(Type, _ContextType, Tag, _Segment0, Value) =>
+convert_segment_(Type, _ContextType, Tag, _Segment0, Value) =>
     convert_segment_error(Type, Tag, Value).
-
-:- if(current_prolog_flag(protobufs_protoc_debug,true)).
-convert_segment_error(Type, Tag, Value) :-
-    Value = unknown(Type, Tag).
-:- else.
-convert_segment_error(Type, Tag, _Value) :-
-    representation_error(unknown(Type, Tag)).
-:- endif.
 
 convert_enum(ContextType, Enum, Uint) :-
     uint64_int64_when(Uint, Int),

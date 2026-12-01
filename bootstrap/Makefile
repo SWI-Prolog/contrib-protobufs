@@ -1,5 +1,8 @@
 # Bootstrap the protoc plugin
 
+# *** This file is obsolete and has been replaced by CMakeLists.txt
+#     TODO: Delete this file.
+
 # README.md for more details.
 
 # Assumes that this is a submodule of
