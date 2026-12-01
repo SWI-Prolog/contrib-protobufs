@@ -20,8 +20,8 @@ https://github.com/protocolbuffers/protobuf dated 12 Oct 2021
 (commit `39013ab238a152b1794080b369f8c6648ab8104b`)
 and `protoc` version 3.6.1.
 
-The bootstrap has been updated to `protoc` version 30.2, dated
-Mar 26, 2025: https://github.com/protocolbuffers/protobuf/releases?q=v30.2
+The bootstrap has been updated to `protoc` version 36.2, dated
+Sep 17, 2026: https://github.com/protocolbuffers/protobuf/releases?q=v36.2
 
 
 ## Installing protobuf (on Ubuntu)
@@ -137,7 +137,23 @@ and the original bootstrap code was no longer needed.
 
 The tests are fairly minimal. For additional testing, see directory `interop`.
 
-### descriptor.proto, plugin.proto, and friends
+### `descriptor.proto`, `compiler/plugin.proto`, and friends
+
+The `descriptor.proto` and `compiler/plugin.proto` files
+are in the tarball that is downloaded from github.
+
+Flow of commands / files:
+```
+  for F in compiler/plugin descriptor:
+    copy $F_pb.pl from the source tree to the build tree
+    copy $F.proto from the download to the build tree
+    protoc --descriptor_set_out      <$F.proto          >$F.proto.wire
+    descriptor_proto.pl              <$F.proto.wire     >$F.proto.segment
+    protoc --decode                  <$F.proto.wire     >$F.proto.wiredump
+    protoc --decode_raw              <$F.proto.wire     >$F.proto.wirerawdump
+    parse_descriptor_proto_dump.pl   <$F.proto.wiredump >$F.proto.parse
+    protoc --plugin=protoc-gen-swipl <$F.proto          >$F_pb.pl
+```
 
 Naming conventions:
 

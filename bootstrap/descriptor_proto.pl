@@ -1,5 +1,8 @@
 % -*- mode: Prolog -*-
 
+% *** This file is obsolete unless an initial bootstrap is needed,
+%     in which case it will probably require some updating.
+
 % Inputs a .proto.wire file and outputs a Prolog term that represents
 % the same data. The .proto.wire file can be created by:
 %     protoc --descriptor_set_out=___.proto.wire

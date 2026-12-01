@@ -1,9 +1,7 @@
 % -*- mode: Prolog -*-
 
-% *** This file is obsolute and will be deleted in future.
-
-% TODO: delete this file when all the logic has been moved to protoc-gen-swipl
-%       and everything has been completely bootstrapped.
+% *** This file is obsolute unless an initial bootstrap is needed,
+%     in which case it will probably require some updating.
 
 %% Parse the output of protoc --decode=FileDescriptorSet
 %%
