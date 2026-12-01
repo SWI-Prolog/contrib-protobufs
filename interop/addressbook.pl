@@ -50,7 +50,7 @@
 :- asserta(user:file_search_path(protobufs, '.')).
 
 :- use_module(library(protobufs)).
-:- ensure_loaded(protobufs(addressbook_pb)). % loads addressbook2_pb, google/protobuf/timestamp_pb.pl
+:- ensure_loaded(addressbook_pb). % loads addressbook2_pb, google/protobuf/timestamp_pb.pl
 
 write_message(Path, Person) :-
     message_file(Path, FullPath),

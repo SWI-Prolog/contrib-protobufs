@@ -3,6 +3,9 @@
 
 % Plugin for generating SWI-Prolog protobuf code from a .proto file.
 % See https://developers.google.com/protocol-buffers/docs/reference/other
+%     https://protobuf.dev/reference/protobuf/proto2-spec/
+% descriptor.proto and compiler/plugin.proto are downloaded as part of
+% the bootstrap (cmake -DBUILD_PROTOBUFS_PROTOC=ON -DINSTALL_QLF=OFF)
 
 % This program gets a '.google.protobuf.compiler.CodeGeneratorRequest'
 % on standard input and outputs a
@@ -15,10 +18,10 @@
 
 :- initialization(main, main).
 
-:- autoload(library(protobufs)).
+:- use_module(library(protobufs)).  % autoload doesn't get protobufs_protoc_debug flag
 :- autoload(library(apply), [maplist/2, maplist/3, foldl/4]).
 :- autoload(library(lists), [nth0/3]).
-:- autoload(library(error), [domain_error/2, type_error/2]).
+:- autoload(library(error), [domain_error/2, type_error/2, representation_error/2]).
 :- autoload(library(filesex), [relative_file_name/3, directory_file_path/3]).
 :- autoload(library(readutil), [read_stream_to_codes/2]).
 :- autoload(library(pprint), [print_term/2]).
@@ -31,7 +34,7 @@
 % descriptor_proto.pl
 
 % The file_search_path/2 is set by the first line of the script, so don't need this:
-% :- asserta(user:file_search_path(protobufs, library(ext/protobufs/protobufs/gen_pb/include))).
+% :- asserta(user:file_search_path(protobufs, library(ext/protobufs/protobufs/gen_pb))).
 
 :- ensure_loaded(protobufs(google/protobuf/compiler/plugin_pb)).
 
@@ -73,7 +76,7 @@ main2(Argv, FileName) :-
     % the following code outputs the input to a temp file,
     % from which it can be read:
     % PATH=/home/peter/src/swipl-devel/build.gcc/src:$PATH /home/peter/src/swipl-devel/build.gcc/src/swipl -l /home/peter/src/swipl-devel/packages/protobufs/bootstrap/protoc-gen-swipl
-    % :- asserta(user:file_search_path(protobufs, library(ext/protobufs/protobufs/gen_pb/include))).
+    % :- asserta(user:file_search_path(protobufs, library(ext/protobufs/protobufs/gen_pb))).
     % ?- open('/tmp/protoc-gen-swipl-1794358278.7319787-14881', read, I), read(I, Codes), close(I), main3([], file_name, Codes), main3([], 'my-file', Codes).
     %   or protobuf_parse_from_codes(C, '.google.protobuf.FileDescriptorSet', Codes).
 
@@ -195,7 +198,7 @@ main3(Argv, FileName, RequestWireStream) :-
     generated_preds(Preds),
     atomic_list_concat(Preds, ',\n    ', PredsStr),
     format(':- multifile~n    ~w~n', [PredsStr]),
-    % format(':- discontiguous~n    ~q~n~n~n', [PredsStr]), % Not needed: multifile implies this
+    % format(':- discontiguous~n    ~q~n~n', [PredsStr]), % Not needed: multifile implies this
     (   false  % change to "true" for debugging
                % these 2 facts add a lot to load time (0.33 sec vs 0.02 sec)
     ->  format(user_error, '~n% for debugging:~n', []),
@@ -212,7 +215,9 @@ main3(Argv, FileName, RequestWireStream) :-
         format(user_error, '% (end of debuging facts).~n~n', [])
     ;   true
     ),
+
     expand_request(Request),
+
     format('~q.~n', [end_of_file]).
 
 proto_to_pb(FileName, PbName) :-
@@ -294,7 +299,8 @@ expand_file_impl(File) :-
                     extension:         []              -_,
                     options:           '.google.protobuf.FileOptions'{}-File_options,
                     source_code_info:  ''-_,
-                    syntax:            ''-_
+                    syntax:            ''              -_,
+                    edition:           ''              -_
                    }),
     % TODO: is there anything in File_options that we should check?
     % TODO: do anything with File_dependency? (which is a list)
@@ -390,7 +396,8 @@ expand_FieldDescriptorProto(Fqn, Field) :-
                     oneof_index:     0 -Field_oneof_index,
                     json_name:       ''-Field_json_name,
                     options:         '.google.protobuf.FieldOptions'{}-Field_options,
-                    proto3_optional: false-_ % TODO: unused?
+                    proto3_optional: false            -_, % TODO: unused?
+                    feature_support: _                -_
                    }),
     add_to_fqn(Fqn, Field_name, FqnName),
     output_fact(proto_meta_field_name(Fqn, Field_number, Field_name, FqnName)),
@@ -464,7 +471,12 @@ expand_FieldOptions(FqnName, Options) :-
                     deprecated:           false-_, % TODO: output warning if a deprecated field is used
                     weak:                 false-_,
                     uninterpreted_option: []   -_,
-                    unverified_lazy:      []   -_
+                    unverified_lazy:      []    -_,
+                    debug_redact:         false -_,
+                    edition_defaults:     []    -_,
+                    retention:            ''    -_,
+                    targets:              []    -_,
+                    feature_support:      '.google.protobuf.FieldOptions.FeatureSupport'{}-_ 
                    }),
     (   Option_packed = true
     ->  output_fact(proto_meta_field_option_packed(FqnName))
@@ -524,8 +536,21 @@ lookup_pieces(Tag, DataDict, LookupDict) :-
     foldl(lookup_piece_pair, LookupPairs, DataDict, RemainderDict),
     (   RemainderDict = _{}
     ->  true
-    ;   throw(error('Unknown'(RemainderDict, Tag, DataDict), _))
+    ;   lookup_pieces_error(RemainderDict, Tag, DataDict)
     ).
+
+:- multifile prolog:message//1.
+prolog:message('protoc-gen-swipl-Unknown'(RemainderDict, Tag, DataDict)) -->
+    ["~q"-['protoc-gen-swipl-Unknown'(tag=Tag, remainder=RemainderDict, dict=DataDict)]].
+
+:- if(current_prolog_flag(protobufs_protoc_debug,true)).
+:- print_message(warning, protobufs_protoc_debug(true)).
+lookup_pieces_error(RemainderDict, Tag, DataDict) :-
+    print_message(warning, 'protoc-gen-swipl-Unknown'(RemainderDict, Tag, DataDict)).
+:- else.
+lookup_pieces_error(RemainderDict, Tag, DataDict) :-
+    representation_error('protoc-gen-swipl-Unknown'(RemainderDict, Tag, DataDict)).
+:- endif.
 
 :- det(lookup_piece_pair/3).
 lookup_piece_pair(Key-(Default-Value), DataDict0, DataDict) =>
