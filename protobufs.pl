@@ -379,8 +379,8 @@ code_string(N, Codes) -->
 % Raises an error if =A= is negative or does not fit in 64 bits.
 % This is a low-level predicate; normally, you should use
 % template_message/2 and the appropriate template term.
-% e.g. phrase(protobuf_var_int(300), S) → S = [172,2]
-%      phrase(protobuf_var_int(A), [172,2]) → A = 300
+% e.g. phrase(protobuf_var_int(300), S) -> S = [172,2]
+%      phrase(protobuf_var_int(A), [172,2]) -> A = 300
 protobuf_var_int(X, Codes, Rest) :-
     nonvar(X),
     !,

@@ -62,11 +62,11 @@ gen_pb/google/protobuf/compiler/plugin_pb.pl
 
 The =|plugin_pb|= is used by:
 ~~~{.pl}
-:- use_module(gen_pb/google/protobuf/compiler/plugin_pb)
+:- ensure_loaded(gen_pb/include/google/protobuf/compiler/plugin_pb)
 ~~~
 which has this (import is relative to the current module):
 ~~~{.pl}
-:- use_module('../descriptor_pb').
+:- ensure_loaded('../descriptor_pb').
 ~~~
 
 Each =X.proto= file generates a =X_pb.pl= file in the directory

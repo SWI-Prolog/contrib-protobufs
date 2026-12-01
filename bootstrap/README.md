@@ -113,3 +113,20 @@ increment the version and also `protobufs:verify_version/0`.  (Also
 
 See also
 [https://chromium.googlesource.com/external/github.com/protocolbuffers/protobuf/+/refs/heads/master/docs/implementing_proto3_presence.md](How To Implement Field Presence for Proto3).
+
+## Compile&test  command for development
+
+```
+set -x && \
+DIR=$HOME/src/swipl-devel/build.gcc && \
+mkdir -p $DIR && \
+cd $DIR && \
+rm -rf _deps && \
+find . -depth -name '*protobuf*' -type d | xargs rm -rf && \
+export SWIPL_INSTALL_PREFIX=$HOME/.local && \
+echo y | ../scripts/configure && \
+rm -rf packages/protobufs home/library/ext/protobufs home/doc/packages/examples/protobufs && \
+cmake -DBUILD_PROTOBUFS_PROTOC=ON -DINSTALL_QLF=OFF -DTEST_PROTOBUFS_PROTOC=ON -DUPDATE_PROTOBUFS_PB=ON . && \
+ninja -j6 && \
+ctest -j6 --output-on-failure -R 'proto'
+```
