@@ -44,12 +44,17 @@
         [ test_protobufs/0
         ]).
 
+:- asserta(user:file_search_path(protobufs, library(ext/protobufs/protobufs/gen_pb/include))).
+:- asserta(user:file_search_path(protobufs, '.')).
+
 :- use_module(library(plunit)).
 
 :- use_module(library(protobufs)).
-:- use_module(library(protobufs/gen_pb/google/protobuf/descriptor_pb)).
+:- ensure_loaded(protobufs(google/protobuf/descriptor_pb)).
 :- use_module(library(lists)).
 :- use_module(library(apply)).
+:- use_module(library(debug), [assertion/1]).
+:- use_module(library(readutil), [read_file_to_codes/3]).
 
 gmp :-
     current_prolog_flag(bounded, false).
@@ -1303,5 +1308,25 @@ test(error_encode_too_large, error(representation_error(uint64_t(N)))) :-
     varint(N, _).
 
 :- end_tests(protobuf_varint).
+
+:- begin_tests(protobuf_segment).
+
+test(segment_messages, blocked('needs path to .wire file')) :-
+    Path = 'descriptor.proto.wire',
+    read_file_to_codes(Path, WireStream, [encoding(octet),type(binary)]),
+    protobufs:protobuf_segment_message(Segments, WireStream),
+    % Check that it reverses:
+    protobufs:protobuf_segment_message(Segments, WireStream2),
+    assertion(WireStream == WireStream2),
+    true.
+
+    % debug output:
+    % Segments = [message(1, MessageSegments)],
+    % length(MessageSegments, MessageSegmentsLen),
+    % format('test_segment_messages succeeded with ~d segment(s) in the message.~n', [MessageSegmentsLen]),
+    % % Don't print it out in all its glory because it's rather long.
+    % true. % print_term(Segments, [indent_arguments(4), tab_width(0), right_margin(88)]), nl.
+
+:- end_tests(protobuf_segment).
 
 end_of_file.

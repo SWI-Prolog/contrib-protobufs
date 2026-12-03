@@ -1,25 +1,81 @@
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.15)
 project(swipl-protobufs)
-
-include("../cmake/PrologPackage.cmake")
 
 AC_CHECK_HEADERS(sys/types.h)
 
+# TODO: avoid the need for including PrologPackage, by
+#       using the macro mentioned in
+#       https://github.com/SWI-Prolog/swipl-devel/pull/1598#issuecomment-7243907656
+
+include(../cmake/PrologPackage.cmake)
+
 configure_file(config.h.cmake config.h)
 
-# The following test requires installing protobuf-compiler python3-protobuf
+# The following test requires installing packages:
+#    python3-protobuf
+#    protobuf-compiler
 # libprotobuf-devel (or protobuf-devel)
+# (TODO: get libprotobuf-devel from github)
 # See bootstrap/README.md for additional needed packages
 option(TEST_PROTOBUFS_PROTOC
-       "Run protobuf tests that require protoc, etc."
+       "Run tests that require the protobufs compiler (protoc)"
        OFF)
+# If the protoc version changes and adds/changes some fields,
+# the following will rebuild the *_pb.pl files that protoc-gen-swipl
+# needs. See bootstrap/README.md for more details.
+option(BUILD_PROTOBUFS_PROTOC
+       "Build the protobufs compiler plugin (protoc-gen-swipl)"
+       OFF)
+option(UPDATE_PROTOBUFS_PB
+       "Copy the generated *_pb.pl files from the build tree to the source tree"
+       OFF)
+option(TEST_PROTOBUFS_INTEROP
+       "Run tests that require the protobufs compiler (protoc) and the protobuf libraries for Python and C++"
+       OFF)
+
+# download protoc from
+# https://github.com/protocolbuffers/protobuf/releases?q=v36.2
+# TODO: also check for C++ required files for testing interoperability
+#       - currently, the tests will jut fail if the required files are missing.
+
+# ********************************************************
+# *** CHANGE THE FOLLOWING FOR A NEW VERSION OF PROTOC ***
+# ********************************************************
+# (plus the comment in bootstrap/READMEN.md)
+
+set(PROTOC_VERSION "36.2")
+
+if((BUILD_TESTING AND TEST_PROTOBUFS_PROTOC) OR
+   BUILD_PROTOBUFS_PROTOC OR
+   UPDATE_PROTOBUFS_PB)
+  include(FetchContent)
+
+  # TODO: check that this is a Linux system
+
+  set(download_name "download_protobuf_compiler")
+  set(protoc_url "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/protoc-${PROTOC_VERSION}-linux-x86_64.zip")
+  message(INFO "Downloading ${download_name} from from ${protoc_url}")
+
+  FetchContent_Declare(
+    "${download_name}"   # TODO: URL_HASH ...
+    DOWNLOAD_EXTRACT_TIMESTAMP ON
+    URL "${protoc_url}"
+  )
+  FetchContent_MakeAvailable("${download_name}")
+
+  set(download_base "${FETCHCONTENT_BASE_DIR}/${download_name}-src")
+  set(prog_protoc "${download_base}/bin/protoc")
+endif()
+
+add_subdirectory(bootstrap)
 
 swipl_plugin(
     protobufs
     C_SOURCES protobufs.c
+    C_INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}"
     PL_LIBS protobufs.pl)
 
-# The following doesn't work because protoc-gen-swipl has to be marked
+# The following swipl_plugin doesn't work because protoc-gen-swipl has to be marked
 # executable. So, just create this "swipl_plugin" by hand:
 #    swipl_plugin(
 #        protoc-gen-swipl
@@ -32,21 +88,15 @@ install_src(plugin_protoc-gen-swipl_protobufs_pl_libs
             DESTINATION ${SWIPL_INSTALL_LIBRARY}/protobufs)
 add_index(protobufs bootstrap/protoc-gen-swipl)
 
-# See packages/xpce/CMakeLists for how to add .qlf files
-# - probably not needed; it turned out that the slow "consults" were
-#   due to the debug facts being quite expensive (0.33 secs seconds to
-#   load both *_pb.pl files); they've been removed -- without the
-#   debug facts, this dropped to 0.04 sec (half of this in library(protobufs).
-
 swipl_plugin(
     protoc-gen-swipl-subdir
-    PL_LIB_SUBDIR protobufs/gen_pb/google/protobuf
-    PL_LIBS       bootstrap/gen_pb/google/protobuf/descriptor_pb.pl)
+    PL_LIB_SUBDIR protobufs/gen_pb/include/google/protobuf
+    PL_LIBS       bootstrap/gen_pb/include/google/protobuf/descriptor_pb.pl)
 
 swipl_plugin(
     protoc-gen-swipl-subdir2
-        PL_LIB_SUBDIR protobufs/gen_pb/google/protobuf/compiler
-        PL_LIBS       bootstrap/gen_pb/google/protobuf/compiler/plugin_pb.pl)
+        PL_LIB_SUBDIR protobufs/gen_pb/include/google/protobuf/compiler
+        PL_LIBS       bootstrap/gen_pb/include/google/protobuf/compiler/plugin_pb.pl)
 
 swipl_examples(
                some_message.proto
@@ -105,6 +155,7 @@ swipl_examples(
                 SUBDIR bootstrap
                )
 
+# TODO: move tests to appropriate sub-directories
 test_libs(protobufs
           TEST_FILES
               golden_message.2.3.0 golden_message.2.5.0
@@ -117,36 +168,54 @@ test_libs(protobufs
               bootstrap demo interop
               )
 
+pkg_doc(protobufs
+        SECTION
+            protobufs_overview.md
+            SOURCE protobufs.pl protobufspl.tex)
+
 find_program(PROG_PROTOC protoc)
 find_program(PKG_CONFIG pkg-config)
 
 # TODO: check minimal versions of protoc, python3, pip protobuf
 
-find_program(PROG_PYTHON NAMES python3 python)
-if(PROG_PYTHON)
-  execute_process(COMMAND ${PROG_PYTHON} -c "from google.protobuf import descriptor_pb2"
+find_package(Python COMPONENTS Interpreter)
+if(Python_Interpreter_FOUND)
+  # Check that package python3-protobuf or equivalent
+  # has been installed, for the interopability tests.
+  execute_process(COMMAND ${Python_EXECUTABLE} -c "from google.protobuf import descriptor_pb2"
     RESULT_VARIABLE python3_protobuf
     OUTPUT_VARIABLE python3_protobuf_output
     ERROR_QUIET)
 endif()
+
+# TODO: install the necessary C++ development files
 
 # TODO: The protobuf tests leave stuff in the source directories
 #       These can be removed by:
 #           for d in interop demo bootstrap; do make -C $d clean; done
 #          (also: "git clean -dxf", but that's dangerous)
 if(BUILD_TESTING AND TEST_PROTOBUFS_PROTOC)
+ # TODO: the following tests are turned off until their Makefiles
+ #       are converted to cmake.
+ if(TEST_PROTOBUFS_INTEROP)
   if(PROG_PROTOC AND PKG_CONFIG AND "${python3_protobuf}" EQUAL "0")
-      find_program(BASH_EXE bash REQUIRED)
       add_test(NAME "${SWIPL_PKG}:bootstrap"
-               COMMAND ${BASH_EXE} ${CMAKE_CURRENT_SOURCE_DIR}/test_bootstrap.sh ${PROG_SWIPL} ${CMAKE_CURRENT_SOURCE_DIR}/bootstrap)
+               COMMAND cmake -E env PROG_SWIPL=${PROG_SWIPL}
+                                    CMAKE_CURRENT_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/test_bootstrap.sh
+                 ${PROG_SWIPL} ${CMAKE_CURRENT_SOURCE_DIR}/bootstrap)
       if(USE_GMP)
           add_test(NAME "${SWIPL_PKG}:interop"
-                   COMMAND ${BASH_EXE} ${CMAKE_CURRENT_SOURCE_DIR}/test_interop.sh ${PROG_SWIPL} ${CMAKE_CURRENT_SOURCE_DIR}/interop)
+                   COMMAND cmake -E env PROG_SWIPL=${PROG_SWIPL}
+                                        CMAKE_CURRENT_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/test_interop.sh ${PROG_SWIPL} ${CMAKE_CURRENT_SOURCE_DIR}/interop)
       else()
           message(WARNING "${SWIPL_PKG}:interop skipped because it needs GMP")
       endif()
       add_test(NAME "${SWIPL_PKG}:demo"
-               COMMAND ${BASH_EXE} ${CMAKE_CURRENT_SOURCE_DIR}/test_demo.sh ${PROG_SWIPL} ${CMAKE_CURRENT_SOURCE_DIR}/demo)
+               COMMAND cmake -E env PROG_SWIPL=${PROG_SWIPL}
+                                    CMAKE_CURRENT_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/test_demo.sh ${PROG_SWIPL} ${CMAKE_CURRENT_SOURCE_DIR}/demo)
   else()
       message(WARNING "Some ${SWIPL_PKG} tests not run because of missing pkg-config, protoc, or python/protobuf")
       message(WARNING "See demo/README.md for how to set up the build and test environment")
@@ -154,13 +223,9 @@ if(BUILD_TESTING AND TEST_PROTOBUFS_PROTOC)
       message(WARNING "protoc: ${PROG_PROTOC}")
       message(WARNING "python3_protobuf: ${python3_protobuf}")
   endif()
+ endif()
 else()
   if(BUILD_TESTING)
     # message("Some ${SWIPL_PKG} tests not run because TEST_PROTOBUFS_PROTOC not set")
   endif()
 endif()
-
-pkg_doc(protobufs
-        SECTION
-            protobufs_overview.md
-            SOURCE protobufs.pl protobufspl.tex)
