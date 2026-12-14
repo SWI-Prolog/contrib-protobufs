@@ -80,10 +80,10 @@ test_write :-
 
 test_write(Path) :-
     write_message(Path,
-                  _{id:1234,
+                  #{id:1234,
                     name:"John Doe",
                     email:"jdoe@example.com",
-                    phones:[_{number:"555-4321", type:'HOME'}]}),
+                    phones:[#{number:"555-4321", type:'HOME'}]}),
     write_message(Path,
                   'tutorial.Person'{id:666,
                                     name:"Satan",

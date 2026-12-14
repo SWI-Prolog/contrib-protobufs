@@ -61,8 +61,8 @@ list_commalist([Pred|Preds], (Pred,CommaList)) :-
 % Given a =DataDict=, look up the items in =LookupDict= If =DataDict=
 % contains any keys that aren't in =LookupDict=, this predicate
 % fails. This is to catch typos. For example:
-% =|lookup_pieces(d, d{a:1,b:2}, _{a:0-A,bb:0-B,c:[]-C})|= will fail but
-% =|lookup_pieces(d, d{a:1,b:2}, _{a:0-A,b:0-B,c:[]-C})|= will succeed
+% =|lookup_pieces(d, d{a:1,b:2}, #{a:0-A,bb:0-B,c:[]-C})|= will fail but
+% =|lookup_pieces(d, d{a:1,b:2}, #{a:0-A,b:0-B,c:[]-C})|= will succeed
 % with =|A=1,B=2,C=[]|=. In other words, =LookupDict= must contain all
 % the possible keys in =DataDict= (with suitable defaults, of course).
 % @param Tag the tag for =DataDict=
@@ -91,7 +91,7 @@ lookup_piece_pairs([Key-(Default-Value)|KDVs], DataDict0) =>
 :- det(descriptor_proto_expand_FileDescriptorSet//1).
 descriptor_proto_expand_FileDescriptorSet(Set) -->
     { lookup_pieces('FileDescriptorSet', Set,
-                    _{
+                    #{
                       file: []-File
                      }) },
     sequence(descriptor_proto_expand_FileDescriptorProto, File).
@@ -99,7 +99,7 @@ descriptor_proto_expand_FileDescriptorSet(Set) -->
 :- det(descriptor_proto_expand_FileDescriptorProto//1).
 descriptor_proto_expand_FileDescriptorProto(File) -->
     { lookup_pieces('FileDescriptorProto', File,
-                    _{
+                    #{
                       name:              ''              -File_name,
                       package:           ''              -File_package,
                       dependency:        []              -_,
@@ -126,7 +126,7 @@ descriptor_proto_expand_FileDescriptorProto(File) -->
 :- det(expand_DescriptorProto//2).
 expand_DescriptorProto(Fqn, MessageType) -->
     { lookup_pieces('DescriptorProto', MessageType,
-                    _{
+                    #{
                       name:            ''      -MessageType_name,
                       field:           []      -MessageType_field,
                       extension:       []      -_,
@@ -147,7 +147,7 @@ expand_DescriptorProto(Fqn, MessageType) -->
 :- det(expand_FieldDescriptorProto//2).
 expand_FieldDescriptorProto(Fqn, Field) -->
     { lookup_pieces('FieldDescriptorProto', Field,
-                    _{
+                    #{
                       name:            ''               -Field_name,
                       number:          0                -Field_number,
                       label:           0                -Field_label,  % enum Label
@@ -172,7 +172,7 @@ expand_FieldDescriptorProto(Fqn, Field) -->
 :- det(expand_FieldOptions//2).
 expand_FieldOptions(FqnName, Options) -->
     { lookup_pieces('FieldOptions', Options,
-                    _{
+                    #{
                       ctype:                _     -_,
                       packed:               false -Option_packed,
                       jstype:               _     -_,
@@ -189,7 +189,7 @@ expand_FieldOptions(FqnName, Options) -->
 :- det(expand_EnumDescriptorProto//2).
 expand_EnumDescriptorProto(Fqn, EnumType) -->
     { lookup_pieces('EnumDescriptorProto', EnumType,
-                    _{
+                    #{
                       name:           '' -EnumType_name,
                       value:          [] -EnumType_value,
                       options:        _  -_,
@@ -203,7 +203,7 @@ expand_EnumDescriptorProto(Fqn, EnumType) -->
 :- det(expand_EnumValueDescriptorProto//2).
 expand_EnumValueDescriptorProto(Fqn, Value) -->
     { lookup_pieces('EnumValueDescriptorProto', Value,
-                    _{
+                    #{
                       name:    ''-Value_name,
                       number:  0-Value_number,
                       options: _-_
