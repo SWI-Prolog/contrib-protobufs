@@ -36,14 +36,16 @@ option(TEST_PROTOBUFS_INTEROP
 # download protoc from
 # https://github.com/protocolbuffers/protobuf/releases?q=v36.2
 # TODO: also check for C++ required files for testing interoperability
-#       - currently, the tests will jut fail if the required files are missing.
+#       - currently, the tests will just fail if the required files are missing.
 
 # ********************************************************
 # *** CHANGE THE FOLLOWING FOR A NEW VERSION OF PROTOC ***
 # ********************************************************
-# (plus the comment in bootstrap/READMEN.md)
+# (plus the comment in bootstrap/README.md)
 
 set(PROTOC_VERSION "36.2")
+# The hash is for ${protoc_url}, below
+set(PROTOC_HASH SHA256=121f6c7afe1d4d0e3ea6aab9432038599250134cbf4474cb1167d2c7decd4278)
 
 if((BUILD_TESTING AND TEST_PROTOBUFS_PROTOC) OR
    BUILD_PROTOBUFS_PROTOC OR
@@ -53,17 +55,20 @@ if((BUILD_TESTING AND TEST_PROTOBUFS_PROTOC) OR
   # TODO: check that this is a Linux system
 
   set(download_name "download_protobuf_compiler")
-  set(protoc_url "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/protoc-${PROTOC_VERSION}-linux-x86_64.zip")
-  message(INFO "Downloading ${download_name} from from ${protoc_url}")
-
-  FetchContent_Declare(
-    "${download_name}"   # TODO: URL_HASH ...
-    DOWNLOAD_EXTRACT_TIMESTAMP ON
-    URL "${protoc_url}"
-  )
-  FetchContent_MakeAvailable("${download_name}")
+  set(protoc_zip_file "protoc-${PROTOC_VERSION}-linux-x86_64.zip")
+  set(protoc_url "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/${protoc_zip_file}")
+  # For downloading protobuf version's source tarball:
+  set(protobuf_url "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/protobuf-${PROTOC_VERSION}.tar.gz")
 
   set(download_base "${FETCHCONTENT_BASE_DIR}/${download_name}-src")
+  message(STATUS "Downloading ${download_name} from ${protoc_url} to ${download_basse}")
+  FetchContent_Declare(
+    "${download_name}"
+    DOWNLOAD_EXTRACT_TIMESTAMP ON
+    URL "${protoc_url}"
+    URL_HASH "${PROTOC_HASH}"
+  )
+  FetchContent_MakeAvailable("${download_name}")
   set(prog_protoc "${download_base}/bin/protoc")
 endif()
 
@@ -75,28 +80,25 @@ swipl_plugin(
     C_INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}"
     PL_LIBS protobufs.pl)
 
-# The following swipl_plugin doesn't work because protoc-gen-swipl has to be marked
-# executable. So, just create this "swipl_plugin" by hand:
-#    swipl_plugin(
-#        protoc-gen-swipl
-#        PL_LIB_SUBDIR protobufs
-#        PL_LIBS bootstrap/protoc-gen-swipl)
+block(SCOPE_FOR VARIABLES)
+  set(INSTALL_QLF OFF)
 
-# string(REPLACE "/" "_" src_target "plugin_${name}_${sd}_pl_libs")
-install_src(plugin_protoc-gen-swipl_protobufs_pl_libs
-            PROGRAMS bootstrap/protoc-gen-swipl
-            DESTINATION ${SWIPL_INSTALL_LIBRARY}/protobufs)
-add_index(protobufs bootstrap/protoc-gen-swipl)
+  swipl_plugin(
+    protoc-gen-swipl
+    PL_LIB_SUBDIR protobufs
+    PL_LIBS bootstrap/protoc-gen-swipl
+  )
 
-swipl_plugin(
-    protoc-gen-swipl-subdir
-    PL_LIB_SUBDIR protobufs/gen_pb/include/google/protobuf
-    PL_LIBS       bootstrap/gen_pb/include/google/protobuf/descriptor_pb.pl)
+  swipl_plugin(
+    protoc-include-pb
+    PL_LIB_SUBDIR protobufs/include/google/protobuf
+    PL_LIBS       bootstrap/gen_pb/include/google/protobuf/descriptor_pb.pl
 
-swipl_plugin(
-    protoc-gen-swipl-subdir2
-        PL_LIB_SUBDIR protobufs/gen_pb/include/google/protobuf/compiler
-        PL_LIBS       bootstrap/gen_pb/include/google/protobuf/compiler/plugin_pb.pl)
+    PL_LIB_SUBDIR protobufs/include/google/protobuf/compiler
+    PL_LIBS       bootstrap/gen_pb/include/google/protobuf/compiler/plugin_pb.pl
+  )
+
+endblock()
 
 swipl_examples(
                some_message.proto
@@ -155,12 +157,17 @@ swipl_examples(
                 SUBDIR bootstrap
                )
 
+# For testing segments and bootstrap:
+
+set(gen_pb_binary_dir "${CMAKE_CURRENT_BINARY_DIR}/bootstrap/gen_pb")
+
 # TODO: move tests to appropriate sub-directories
 test_libs(protobufs
           TEST_FILES
               golden_message.2.3.0 golden_message.2.5.0
               eventually_implies.pl
-              test_bootstrap.sh test_interop.sh test_demo.sh
+              test_interop.sh
+              test_demo.sh
               some_message.proto
               some_message.py
               test_protobufs.pl
@@ -226,6 +233,6 @@ if(BUILD_TESTING AND TEST_PROTOBUFS_PROTOC)
  endif()
 else()
   if(BUILD_TESTING)
-    # message("Some ${SWIPL_PKG} tests not run because TEST_PROTOBUFS_PROTOC not set")
+    # message(WARNING "Some ${SWIPL_PKG} tests not run because TEST_PROTOBUFS_PROTOC not set")
   endif()
 endif()

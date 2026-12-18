@@ -46,9 +46,6 @@
 
 :- module(addressbook, [test_write/0, test_read/0]).
 
-:- asserta(user:file_search_path(protobufs, library(ext/protobufs/protobufs/gen_pb/include))).
-:- asserta(user:file_search_path(protobufs, '.')).
-
 :- use_module(library(protobufs)).
 :- ensure_loaded(addressbook_pb). % loads addressbook2_pb, google/protobuf/timestamp_pb.pl
 

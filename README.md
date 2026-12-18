@@ -17,7 +17,6 @@ protobufs.pl and protobufs_overview.md. There is a simple example
 (you may need to add 
 `--plugin=protoc-gen-swipl=/usr/lib/swi-prolog/library/protobufs/protoc-gen-swipl`
 if `protoc-gen-swipl` isn't in your `PATH`):
-:
 ```
 protoc -I/usr/share/doc/protobuf-compiler/examples -I/usr/include --swipl_out=/tmp/ \
     /usr/share/swi-prolog/doc/packages/examples/protobufs/interop/addressbook.pl
@@ -47,7 +46,7 @@ protoc --decode=tutorial.AddressBook addressbook.proto <addressbook.wire
 
 ## Building from source
 
-See `bootstrap/READMD.md`.
+See `bootstrap/README.md`.
 
 ## References
 

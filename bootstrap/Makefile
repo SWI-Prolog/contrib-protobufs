@@ -48,15 +48,13 @@ include common.mk
 # see how far a failed computation progressed (e.g., from protoc-gen-swipl)
 .DELETE_ON_ERROR: # Any non-zero return code deletes the target file(s)
 
-# TODO: reinstate test_segment_messages
-.PHONY: FORCE clean docs test # test_segment_messages
+.PHONY: FORCE clean docs test test_segment_messages
 
 # See bootstrap.sh for the default goals.
 .DEFAULT_GOAL=
 
 # TODO: remove test goal? Better to use ctest
-# TODO: reinsstate test_segment_messages
-test: FORCE # test_segment_messages $(PROTOC_GEN_PROLOG_PB)/include/google/protobuf/descriptor.proto.segment FORCE
+test: test_segment_messages $(PROTOC_GEN_PROLOG_PB)/include/google/protobuf/descriptor.proto.segment FORCE
 
 check_vars:
 	@echo "BUILD_BIN_DIR=           $(BUILD_BIN_DIR)"
@@ -96,12 +94,12 @@ $(CMAKE_CURRENT_BINARY_DIR_PB)/google/protobuf/compiler/plugin_pb.pl: $(CMAKE_CU
 %.qlf: %.pl
 	@# --undefined is for double-checking
 	$(PROG_SWIPL) --undefined=error --verbose=false \
-		-p protobuf='library(ext/protobufs/protobufs/gen_pb)/include' \
+		-p protobuf='library(protobufs/gen_pb)/include' \
 		-o $*.qlf -c $*.pl
 
 %_pb2.py: %.proto
 	PATH=$(PATH_WITH_SWIPL) $(PROG_PROTOC) --version
-	PATH=$(PATH_WITH_SWIPL) $(PROG_PROTOC) $(PROTOC_I) -v--python_out=$(PROTOC_GEN_PROLOG_PB) \
+	PATH=$(PATH_WITH_SWIPL) $(PROG_PROTOC) $(PROTOC_I) -v --python_out=$(PROTOC_GEN_PROLOG_PB) \
 		$(subst $(PROTOC_INCLUDE)/,,$<)
 
 $(CMAKE_CURRENT_BINARY_DIR_PB)%_pb2.pl: $(CMAKE_CURRENT_SOURCE_DIR_PB)%.proto protoc-gen-swipl

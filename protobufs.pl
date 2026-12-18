@@ -80,14 +80,18 @@
 :- autoload(library(dcg/high_order), [sequence//2]).
 :- autoload(library(when), [when/2]).
 
-% We assume that -O is used to create the library:
-% :- set_prolog_flag(optimise, true). % For arithmetic using is/2.
+:- set_prolog_flag(optimise, true). % For arithmetic using is/2.
 
 :- create_prolog_flag(protobuf_max_depth, 100, [keep(true), type(integer)]).
 
-% For debugging a new version of protoc_gen_swipl (see bootstrap/README.md)
-
-:- set_prolog_flag(protobufs_protoc_debug, false).
+% For debugging a new version of protoc_gen_swipl (see
+% bootstrap/README.md).  This is normally false, unless a new version
+% of the protocol compiler (protoc) has added some fields; the flag
+% causes these errors to be ignored (with a warning message output -
+% see prolog:message/1 in protoc-gen-swipl) so that necessary pieces
+% can be added to protoc_gen_swipl. The flag should not be set here,
+% but in protoc-gen-swipl while it is being debugged.
+:- create_prolog_flag(protobufs_protoc_debug, false, [keep(true), type(boolean)]).
 
 :- multifile prolog:message//1.
 :- if(current_prolog_flag(protobufs_protoc_debug,true)).
@@ -96,9 +100,6 @@ prolog:message(protobufs_protoc_debug(Flag)) -->
 :- else.
 prolog:message(protobufs_protoc_debug(_)) --> [].
 :- endif.
-
-:- current_prolog_flag(protobufs_protoc_debug,Flag),
-   print_message(warning, protobufs_protoc_debug(Flag)).
 
 /** <module> Google's Protocol Buffers ("protobufs")
 
@@ -174,9 +175,17 @@ installed at
 @see https://developers.google.com/protocol-buffers
 @see https://developers.google.com/protocol-buffers/docs/encoding
 @author Jeffrey Rosenwald (JeffRose@acm.org)
-@author Peter Ludemann (peter.ludemann@gmail.org)
+@author Peter Ludemann (peter.ludemann@gmail.com)
 @compat SWI-Prolog
 */
+
+% :- current_prolog_flag(executable, X),
+%    writeln(user_error, 'PROTOBUFS-exe':X),
+%    % forall(file_search_path(F,Y), writeln(file_search_path(F,Y))).
+%    listing(user:file_search_path).
+
+% :- forall(absolute_file_name(foreign(protobufs), X, [file_type(executable), solutions(all), access(read)]),
+%           writeln(user_error, absolute_file_name(foreign(protobufs):X))).
 
 :- use_foreign_library(foreign(protobufs)).
 
@@ -1456,7 +1465,7 @@ convert_segment(Type, ContextType, Tag, Segment0, Value) :-
 convert_segment_error(Type, Tag, Value) :-
     Value = unknown(Type, Tag).
 :- else.
-convert_segment_error(Type, Tag) :-
+convert_segment_error(Type, Tag, _Value) :-
     representation_error(unknown(Type, Tag)).
 :- endif.
 

@@ -148,11 +148,14 @@ Flow of commands / files:
     copy $F_pb.pl from the source tree to the build tree
     copy $F.proto from the download to the build tree
     protoc --descriptor_set_out      <$F.proto          >$F.proto.wire
-    descriptor_proto.pl              <$F.proto.wire     >$F.proto.segment
     protoc --decode                  <$F.proto.wire     >$F.proto.wiredump
-    protoc --decode_raw              <$F.proto.wire     >$F.proto.wirerawdump
-    parse_descriptor_proto_dump.pl   <$F.proto.wiredump >$F.proto.parse
     protoc --plugin=protoc-gen-swipl <$F.proto          >$F_pb.pl
+```
+Used only in the initial bootstrap, but no longer needed:
+```
+    protoc --decode_raw              <$F.proto.wire     >$F.proto.wirerawdump
+    descriptor_proto.pl              <$F.proto.wire     >$F.proto.segment
+    parse_descriptor_proto_dump.pl   <$F.proto.wiredump >$F.proto.parse
 ```
 
 Naming conventions:

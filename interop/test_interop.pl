@@ -10,9 +10,6 @@
 
 :- module(test_read, [test_read_main/0]).
 
-:- asserta(user:file_search_path(protobufs, library(ext/protobufs/protobufs/gen_pb/include))).
-:- asserta(user:file_search_path(protobufs, '.')).
-
 :- encoding(utf8).
 
 :- if(true). % TODO: Remove (these directives are only for debugging).

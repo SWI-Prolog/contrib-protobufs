@@ -54,9 +54,9 @@ used:
 ~~~{.sh}
 protoc -I/usr/include --swipl_out=gen_pb google/include/descriptor.proto google/include/compiler/plugin.proto
 ~~~
-which creates these files:
+which creates this file (`protoc` does *not* compile the included files; you must
+specify them):
 ~~~
-gen_pb/google/protobuf/descriptor_pb.pl
 gen_pb/google/protobuf/compiler/plugin_pb.pl
 ~~~
 
@@ -64,19 +64,15 @@ The =|plugin_pb|= is used by:
 ~~~{.pl}
 :- ensure_loaded(gen_pb/google/protobuf/compiler/plugin_pb)
 ~~~
-which has this (import is relative to the current module):
-~~~{.pl}
-:- asserta(user:file_search_path(protobufs, '.')).
-:- asserta(user:file_search_path(protobufs, library(ext/protobufs/protobufs/gen_pb))).
-:- ensure_loaded(protobufs('google/protobuf/compiler/../descriptor_pb')).
-~~~
+Alternatively, because `plugin_pb` is part of the SWI-Prolog library:
+```{.pl}
+:- ensure_loaded(library(protobufs/include/google/protobuf/compiler/plugin_pb)).
+```
 
-The `user:file_search_path/2` facts should be added in the program that
-uses `library(protobufs)` - this can be done using the `-p` option; for example,
-the protobufs compiler has this as its first line:
-~~~{.sh}
-#!/usr/bin/env -S swipl -q -p protobufs='library(ext/protobufs/protobufs/gen_pb)'
-~~~
+If you use `CMake`, you can use the
+[FildProtobuf](https://cmake.org/cmake/help/latest/module/FindProtobuf.html
+library to handle things such as automatic compilation of included
+`.proto` files.
 
 Each =X.proto= file generates a =X_pb.pl= file in the directory
 specified by =|--swipl_out|=. The file contains a module name =X=,
@@ -88,10 +84,12 @@ them to serialize the data to wire form.
 
 The generated code does not rely on any Google-supplied code.
 
-You must compile all the ".proto" files separately but you only need
-to load the top-level generated file -- it contains the necessary load
-directives for things that it uses.
-You can find out the dependencies for a .proto file by running
+You must compile all the ".proto" files, either one at a time or all
+together (e.g., =|protoc *.proto|=) but you only need to load the
+top-level generated file -- it contains the necessary load directives
+for things that it uses.  You can find out the dependencies for a
+.proto file by running
+
 =|PATH="$PATH:/usr/lib/swipl/library/protobufs" protoc -I... --dependency_out=FILE --swipl_out=. SRC.proto|=
 
 ### protobuf_serialize_to_codes/3 {#protobufs-serialize-to-codes}
@@ -765,9 +763,10 @@ to communicate with the plugin:
 * [descriptor.proto](https://github.com/protocolbuffers/protobuf/blob/main/src/google/protobuf/descriptor.proto)
 
 The Prolog code that were generated from these, as part of the bootstrap
-process, are:
-* [plugin\_pb.pl](https://github.com/SWI-Prolog/contrib-protobufs/blob/master/bootstrap/gen_pb/google/protobuf/compiler/plugin_pb.pl)
-* [descriptor\_pb.pl](https://github.com/SWI-Prolog/contrib-protobufs/blob/master/bootstrap/gen_pb/google/protobuf/descriptor_pb.pl)
+process, are here (and also in `library(protobufs/include/google/protobuf/descriptor_pb)`
+and `library(protobufs/include/google/protobuf/compiler/plugin_pb)`
+* [plugin\_pb.pl](https://github.com/SWI-Prolog/contrib-protobufs/blob/master/bootstrap/gen_pb/include/google/protobuf/compiler/plugin_pb.pl)
+* [descriptor\_pb.pl](https://github.com/SWI-Prolog/contrib-protobufs/blob/master/bootstrap/gen_pb/include/google/protobuf/descriptor_pb.pl)
 
 ## Example: A Simple XML Like Structure {#protobufs-ex-xml}
 
