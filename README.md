@@ -18,8 +18,8 @@ protobufs.pl and protobufs_overview.md. There is a simple example
 `--plugin=protoc-gen-swipl=/usr/lib/swi-prolog/library/protobufs/protoc-gen-swipl`
 if `protoc-gen-swipl` isn't in your `PATH`):
 ```
-protoc -I/usr/share/doc/protobuf-compiler/examples -I/usr/include --swipl_out=/tmp/ \
-    /usr/share/swi-prolog/doc/packages/examples/protobufs/interop/addressbook.pl
+protoc -I/usr/share/doc/protobuf-compiler/examples -I/usr/include --swipl_out=. \
+    '/usr/share/swi-prolog/doc/packages/examples/protobufs/interop/addressbook.pl
 ```
 
 This generates `/tmp/addressbook_pb.pl` … you should change the
@@ -29,7 +29,7 @@ This generates `/tmp/addressbook_pb.pl` … you should change the
 Note that `protoc` requires an `-I` item that encompasses the `.proto`
 file, so this also works:
 ```
-protoc -I -I/usr/include --swipl_out=/tmp/ \
+protoc -I. -I/usr/include --swipl_out=/tmp/ \
     -I/usr/share/swi-prolog/doc/packages/examples/protobufs/interop \
     addressbook.proto
 ```

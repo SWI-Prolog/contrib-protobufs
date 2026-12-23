@@ -129,8 +129,15 @@ foreach(in_proto_stem IN LISTS gen_pb_proto_files)
     DEPENDS ${path_to_swipl_dir} ${swipl_exe} core prolog_home
             ${in_path}
             ${prog_protoc_gen_swipl}
+            ${protoc-gen-swipl}
+            ${protoc-include-pb}
             ${prog_protoc}
             ${protobufs}
+            ${plugin_protobufs}
+            ${plugin_protobufs__pl_libs}
+            ${library_index_library_ext_protobufs_}
+            ${library_index_library}
+            ${plugin_protoc-gen-swipl_protobufs_pl_libs}
   )
 
   add_test(NAME "protobufs:protobufs_bootstrap_${in_proto_flat}"

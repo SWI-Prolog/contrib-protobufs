@@ -72,13 +72,17 @@ if((BUILD_TESTING AND TEST_PROTOBUFS_PROTOC) OR
   set(prog_protoc "${download_base}/bin/protoc")
 endif()
 
-add_subdirectory(bootstrap)
-
 swipl_plugin(
     protobufs
     C_SOURCES protobufs.c
     C_INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}"
+    MODULE protobufs
+    PL_GENERATED_LIBRARIES protobufs
     PL_LIBS protobufs.pl)
+
+add_dependencies(protobufs plugin_protobufs)  # TODO: does this make protobufs depend on protobufs.so?
+
+add_subdirectory(bootstrap)
 
 block(SCOPE_FOR VARIABLES)
   set(INSTALL_QLF OFF)
@@ -87,16 +91,20 @@ block(SCOPE_FOR VARIABLES)
     protoc-gen-swipl
     PL_LIB_SUBDIR protobufs
     PL_LIBS bootstrap/protoc-gen-swipl
+    MODULE protobufs
+    PL_GENERATED_LIBRARIES protobufs
   )
 
   swipl_plugin(
     protoc-include-pb
     PL_LIB_SUBDIR protobufs/include/google/protobuf
     PL_LIBS       bootstrap/gen_pb/include/google/protobuf/descriptor_pb.pl
-
     PL_LIB_SUBDIR protobufs/include/google/protobuf/compiler
     PL_LIBS       bootstrap/gen_pb/include/google/protobuf/compiler/plugin_pb.pl
   )
+
+  add_dependencies(protoc-gen-swipl plugin_protobufs)
+  # add_dependencies(protoc-gen-swipl plugin_protoc-include-pb)  # TODO:
 
 endblock()
 

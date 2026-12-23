@@ -751,7 +751,7 @@ single_message(PrologType, Tag, Payload) -->
 %   the fields in any order and that unknown fields are to be ignored.
 %   This implementation assumes that the fields are in the exact order
 %   of the definition and match exactly. If you use
-%   protobuf_parse_from_codes/3, you can avoid this problem.o
+%   protobuf_parse_from_codes/3, you can avoid this problem.
 %
 %   @param Template is a  protobuf   grammar  specification.  On decode,
 %   unbound variables in the Template are  unified with their respective
@@ -798,13 +798,18 @@ protobuf_message(protobuf(TemplateList), WireStream, Residue) :-
 %  @bug This predicate is preliminary and may change as additional
 %       functionality is added.
 %
-%  @param Segments a list containing terms of the following form (=Tag= is
-%  the field number; =Codes= is a list of integers):
+%  @param Segments a list containing terms of the following form.
+%  =Tag= is the field number; =Codes= is a list of integers; for
+%  a =repeated= group, the =Tag= is with the =repeated(Tag,...)=
+%  item and the repeated items don't have a =Tag=. See
+%  =test_protobufs.pl= for examples.
+%    * protobuf(ListOfSegments) - wraps an entire message or nested message
 %    * varint(Tag,Varint) - =Varint= may need int64_zigzag_when/2
 %    * fixed64(Tag,Int) - =Int= signed, derived from the 8 codes
 %    * fixed32(Tag,Codes) - =Int= is signed, derived from the 4 codes
-%    * message(Tag,Segments)
-%    * group(Tag,Segments)
+%    * message(Tag,ListOfSegments)
+%    * group(Tag,Segments) - obsolete
+%    * embedded(Tag,protobuf(ListOfSegments))
 %    * string(Tag,String) - =String= is a SWI-Prolog string
 %    * packed(Tag,Type(Scalars)) - =Type= is one of
 %             =varint=, =fixed64=, =fixed32=; =Scalars=
@@ -813,7 +818,7 @@ protobuf_message(protobuf(TemplateList), WireStream, Residue) :-
 %             Note that the protobuf specification does not
 %             allow packed repeated string.
 %    * length_delimited(Tag,Codes)
-%    * repeated(List) - =List= of segments
+%    * repeated(Tag,List) - =List= of segments, also used for =optional=.
 %  Of these, =group= is deprecated in the protobuf documentation and
 %  shouldn't appear in modern code, having been superseded by nested
 %  message types.
@@ -913,11 +918,10 @@ segment_length_delimited(Tag, Result, Mode) -->
     protobuf_var_int(CodesLen),
     code_string(CodesLen, Codes).
 segment_length_delimited(Tag, Result, Mode) -->
-    % { var(Result) },
+    { must_be(var, Result) }, % TODO: remove?
     protobuf_var_int(CodesLen),
     code_string(CodesLen, Codes),
     { length_delimited_segment(Result, Tag, Codes, Mode) }.
-
 
 length_delimited_segment(message(Tag,Segments), Tag, Codes, Mode) :-
     nested_mode(Mode, Mode1),

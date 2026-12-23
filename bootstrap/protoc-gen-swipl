@@ -34,34 +34,40 @@
 :- ensure_loaded(library(protobufs/include/google/protobuf/compiler/plugin_pb)).
 
 main :-
-    % for debugging the PATH:
+    % for debugging the PATH (which can be a bit tricky to set):
     %   current_prolog_flag(executable, X),
     %   writeln(user_error, 'PROTOC-GEN-SWIPL':X),
     current_prolog_flag(argv, Argv),
     main(Argv).
 
 main(Argv) :-
-    with_output_to(string(Content), main2(Argv, FileName)),
+    with_output_to(string(Content), main2(Argv, _FileName, PbNamePl)),
     Error = [], % or: Error = ['This is the error message']
-    proto_to_pbpl(FileName, PbNamePl),
     % TODO: use protobufs:protobuf_serialize_to_codes/3
     %       with MessageType='.google.protobuf.compiler.CodeGeneratorResponse'
     Response = protobuf([ % message CodeGeneratorResponse
                           repeated( 1, string(Error)), % optional string error = 1
-                          embedded(15, File)           % repeated File = 15
-                        ]
-                        ),
-    File = protobuf([ % message File
-                      string( 1, PbNamePl), % optional string name = 1
-                      string(15, Content) % optional string content = 15
-                    ]),
+                          repeated(15, embedded(ResponseFiles))   % repeated File = 15
+                        ]),
+    ResponseFiles = [protobuf([ % message File
+                                string( 1, PbNamePl), % optional string name = 1
+                                string(15, Content) % optional string content = 15
+                              ])],
     protobuf_message(Response, ResponseWireStream),
     set_stream(user_output, encoding(octet)),
     set_stream(user_output, type(binary)),
     format(user_output, '~s', [ResponseWireStream]),
+
+    get_time(Time),
+    current_prolog_flag(pid, Pid),
+    atomic_list_concat(['/tmp/protoc-gen-swipl-output-', Time, '-', Pid], TmpName),
+    setup_call_cleanup(
+        open(TmpName, write, II, [encoding(octet), type(binary)]),
+        write(II, ResponseWireStream),
+        close(II)),
     halt.
 
-main2(Argv, FileName) :-
+main2(Argv, FileName, PbNamePl) :-
     stream_property(user_input, encoding(InputEncoding)),
     stream_property(user_input, type(InputType)),
     set_stream(user_input, encoding(octet)),
@@ -92,9 +98,9 @@ main2(Argv, FileName) :-
 
     set_stream(user_input, encoding(InputEncoding)),
     set_stream(user_input, type(InputType)),
-    main3(Argv, FileName, RequestWireStream).
+    main3(Argv, FileName, PbNamePl, RequestWireStream).
 
-main3(Argv, FileName, RequestWireStream) :-
+main3(Argv, FileName, PbNamePl, RequestWireStream) :-
     % Because of the way the code is structured, bugs can cause
     % backtracking into a clause that gives an uninformative
     % instantiation error. To debug this, use the following code:
@@ -107,16 +113,31 @@ main3(Argv, FileName, RequestWireStream) :-
     protobuf_parse_from_codes(RequestWireStream,
                               '.google.protobuf.compiler.CodeGeneratorRequest',
                               Request),
-
     % Request is of the form:
     % '.google.protobuf.compiler.CodeGeneratorRequest'{
     %   compiler_version: '.google.protobuf.compiler.Version'{
     %     major: 3, minor: 21, patch: 12, suffix: ""},
-    %   file_to_generate: ["google/protobuf/descriptor.proto"],
+    %   file_to_generate: ["google/protobuf/descriptor.proto", "google/protobuf/compiler/plugin.proto"],
     %   parameter: "",
-    %   proto_file: [...]}
+    %   proto_file: [...]
+    % }
+    % Each proto_file is (omitting fields we don't care about):
+    % '.google.protobuf.FileDescriptorProto'{
+    %   name: "google/protobuf/descriptor.proto",
+    %   package: "google.protobuf",
+    %   depedency: [ "google/protobuf/descriptor.proto" ],
+    %   enum_type: [ ''.google.protobuf.EnumDescriptorProto'{ ... } ],
+    %   message_type: [ '.google.protobuf.DescriptorProto'{ ... } ],
+    %   options: '.google.protobuf.FileOptions'{ ... }
+    %   source_code_info: '.google.protobuf.SourceCodeInfo'{ ... }  % Not used
+    % }
 
     Request.file_to_generate = [FileName|_],
+    proto_to_pbpl(FileName, PbNamePl),
+    % Filename = Request.file_to_generate,
+    main4(Argv, Request, RequestWireStream, FileName, PbNamePl). % TODO: maplist(main4(...),...)
+
+main4(Argv, Request, RequestWireStream, FileName, _PbNamePl) :-
     file_base_name(FileName, FileBaseName),
     file_name_extension(ModuleName0, _Extension, FileBaseName),
     atomic_concat(ModuleName0, '_pb', ModuleName),

@@ -441,6 +441,13 @@ golden_message_codes(Wirestream) :-
 % original test that was written before the tests were converted to
 % use plunit.
 
+% TODO: Google's source has multiple golden messages -- add tests for them.
+%       See v3.6.1
+%       https://github.com/protocolbuffers/protobuf/tree/main/src/google/protobuf/testdata/golden_*
+%       Note that the latest version (v37.1, v38.0-rc1) puts some "golden"
+%       files elsewhere, e.g.
+%       https://github.com/protocolbuffers/protobuf/tree/main/editions/golden
+
 test(original) :-
     % These are the executable parts from the original test. It is
     % preserved here, in case there was a mistake in defining the
