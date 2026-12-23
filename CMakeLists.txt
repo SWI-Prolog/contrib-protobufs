@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.15)
+cmake_minimum_required(VERSION 3.10)
 project(swipl-protobufs)
 
 AC_CHECK_HEADERS(sys/types.h)
@@ -24,7 +24,7 @@ option(TEST_PROTOBUFS_PROTOC
 # the following will rebuild the *_pb.pl files that protoc-gen-swipl
 # needs. See bootstrap/README.md for more details.
 option(BUILD_PROTOBUFS_PROTOC
-       "Build the protobufs compiler plugin (protoc-gen-swipl)"
+       "Generate the *_pb.pl files using protoc and protoc-gen-swipl"
        OFF)
 option(UPDATE_PROTOBUFS_PB
        "Copy the generated *_pb.pl files from the build tree to the source tree"
@@ -47,66 +47,62 @@ set(PROTOC_VERSION "36.2")
 # The hash is for ${protoc_url}, below
 set(PROTOC_HASH SHA256=121f6c7afe1d4d0e3ea6aab9432038599250134cbf4474cb1167d2c7decd4278)
 
-if((BUILD_TESTING AND TEST_PROTOBUFS_PROTOC) OR
-   BUILD_PROTOBUFS_PROTOC OR
-   UPDATE_PROTOBUFS_PB)
+# The tests and update both need the output from the bootstrap
+if((BUILD_TESTING AND TEST_PROTOBUFS_PROTOC) OR UPDATE_PROTOBUFS_PB)
+  set(BUILD_PROTOBUFS_PROTOC ON)
+endif()
+
+if(BUILD_PROTOBUFS_PROTOC AND
+   (CMAKE_CROSSCOMPILING OR
+    NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR
+    NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$"))
+  message(WARNING "Building and testing using protoc is only supported for \
+native builds on Linux x86_64.  Disabled.")
+  set(BUILD_PROTOBUFS_PROTOC OFF)
+  set(UPDATE_PROTOBUFS_PB OFF)
+endif()
+
+if(BUILD_PROTOBUFS_PROTOC)
   include(FetchContent)
 
-  # TODO: check that this is a Linux system
-
-  set(download_name "download_protobuf_compiler")
   set(protoc_zip_file "protoc-${PROTOC_VERSION}-linux-x86_64.zip")
   set(protoc_url "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/${protoc_zip_file}")
-  # For downloading protobuf version's source tarball:
-  set(protobuf_url "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/protobuf-${PROTOC_VERSION}.tar.gz")
 
-  set(download_base "${FETCHCONTENT_BASE_DIR}/${download_name}-src")
-  message(STATUS "Downloading ${download_name} from ${protoc_url} to ${download_basse}")
+  # Use the extraction time for the files.  With the time stamps from the
+  # archive the files from a new version may be older than the files we
+  # generated from the previous version.
+  message(STATUS "Using protoc from ${protoc_url}")
   FetchContent_Declare(
-    "${download_name}"
-    DOWNLOAD_EXTRACT_TIMESTAMP ON
+    download_protobuf_compiler
+    DOWNLOAD_EXTRACT_TIMESTAMP OFF
     URL "${protoc_url}"
     URL_HASH "${PROTOC_HASH}"
   )
-  FetchContent_MakeAvailable("${download_name}")
-  set(prog_protoc "${download_base}/bin/protoc")
+  FetchContent_MakeAvailable(download_protobuf_compiler)
+  set(prog_protoc "${download_protobuf_compiler_SOURCE_DIR}/bin/protoc")
+  set(protoc_include "${download_protobuf_compiler_SOURCE_DIR}/include")
 endif()
 
 swipl_plugin(
     protobufs
     C_SOURCES protobufs.c
     C_INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}"
-    MODULE protobufs
-    PL_GENERATED_LIBRARIES protobufs
     PL_LIBS protobufs.pl)
 
-add_dependencies(protobufs plugin_protobufs)  # TODO: does this make protobufs depend on protobufs.so?
-
-add_subdirectory(bootstrap)
-
-block(SCOPE_FOR VARIABLES)
-  set(INSTALL_QLF OFF)
-
-  swipl_plugin(
-    protoc-gen-swipl
-    PL_LIB_SUBDIR protobufs
-    PL_LIBS bootstrap/protoc-gen-swipl
-    MODULE protobufs
-    PL_GENERATED_LIBRARIES protobufs
-  )
-
-  swipl_plugin(
+swipl_plugin(
     protoc-include-pb
     PL_LIB_SUBDIR protobufs/include/google/protobuf
     PL_LIBS       bootstrap/gen_pb/include/google/protobuf/descriptor_pb.pl
     PL_LIB_SUBDIR protobufs/include/google/protobuf/compiler
-    PL_LIBS       bootstrap/gen_pb/include/google/protobuf/compiler/plugin_pb.pl
-  )
+    PL_LIBS       bootstrap/gen_pb/include/google/protobuf/compiler/plugin_pb.pl)
 
-  add_dependencies(protoc-gen-swipl plugin_protobufs)
-  # add_dependencies(protoc-gen-swipl plugin_protoc-include-pb)  # TODO:
+# The plugin for protoc must be executable, so we cannot use swipl_plugin()
+install(PROGRAMS bootstrap/protoc-gen-swipl
+        DESTINATION ${SWIPL_INSTALL_LIBRARY}/protobufs)
 
-endblock()
+if(BUILD_PROTOBUFS_PROTOC)
+  add_subdirectory(bootstrap)
+endif()
 
 swipl_examples(
                some_message.proto
@@ -165,10 +161,6 @@ swipl_examples(
                 SUBDIR bootstrap
                )
 
-# For testing segments and bootstrap:
-
-set(gen_pb_binary_dir "${CMAKE_CURRENT_BINARY_DIR}/bootstrap/gen_pb")
-
 # TODO: move tests to appropriate sub-directories
 test_libs(protobufs
           TEST_FILES
@@ -209,38 +201,27 @@ endif()
 #       These can be removed by:
 #           for d in interop demo bootstrap; do make -C $d clean; done
 #          (also: "git clean -dxf", but that's dangerous)
-if(BUILD_TESTING AND TEST_PROTOBUFS_PROTOC)
- # TODO: the following tests are turned off until their Makefiles
- #       are converted to cmake.
- if(TEST_PROTOBUFS_INTEROP)
+# The tests that merely need protoc are in bootstrap/CMakeLists.txt
+# TODO: the following tests are turned off until their Makefiles
+#       are converted to cmake.
+if(BUILD_TESTING AND TEST_PROTOBUFS_INTEROP)
   if(PROG_PROTOC AND PKG_CONFIG AND "${python3_protobuf}" EQUAL "0")
-      add_test(NAME "${SWIPL_PKG}:bootstrap"
-               COMMAND cmake -E env PROG_SWIPL=${PROG_SWIPL}
-                                    CMAKE_CURRENT_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}
-                 ${CMAKE_CURRENT_SOURCE_DIR}/test_bootstrap.sh
-                 ${PROG_SWIPL} ${CMAKE_CURRENT_SOURCE_DIR}/bootstrap)
+      find_program(BASH_EXE bash REQUIRED)
       if(USE_GMP)
           add_test(NAME "${SWIPL_PKG}:interop"
-                   COMMAND cmake -E env PROG_SWIPL=${PROG_SWIPL}
-                                        CMAKE_CURRENT_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}
-                     ${CMAKE_CURRENT_SOURCE_DIR}/test_interop.sh ${PROG_SWIPL} ${CMAKE_CURRENT_SOURCE_DIR}/interop)
+                   COMMAND ${BASH_EXE} ${CMAKE_CURRENT_SOURCE_DIR}/test_interop.sh
+                           ${PROG_SWIPL} ${CMAKE_CURRENT_SOURCE_DIR}/interop)
       else()
           message(WARNING "${SWIPL_PKG}:interop skipped because it needs GMP")
       endif()
       add_test(NAME "${SWIPL_PKG}:demo"
-               COMMAND cmake -E env PROG_SWIPL=${PROG_SWIPL}
-                                    CMAKE_CURRENT_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}
-                 ${CMAKE_CURRENT_SOURCE_DIR}/test_demo.sh ${PROG_SWIPL} ${CMAKE_CURRENT_SOURCE_DIR}/demo)
+               COMMAND ${BASH_EXE} ${CMAKE_CURRENT_SOURCE_DIR}/test_demo.sh
+                       ${PROG_SWIPL} ${CMAKE_CURRENT_SOURCE_DIR}/demo)
   else()
       message(WARNING "Some ${SWIPL_PKG} tests not run because of missing pkg-config, protoc, or python/protobuf")
       message(WARNING "See demo/README.md for how to set up the build and test environment")
       message(WARNING "pkg-config: ${PKG_CONFIG}")
       message(WARNING "protoc: ${PROG_PROTOC}")
       message(WARNING "python3_protobuf: ${python3_protobuf}")
-  endif()
- endif()
-else()
-  if(BUILD_TESTING)
-    # message(WARNING "Some ${SWIPL_PKG} tests not run because TEST_PROTOBUFS_PROTOC not set")
   endif()
 endif()

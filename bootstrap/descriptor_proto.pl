@@ -38,7 +38,7 @@
      main/0
     ]).
 
-:- ensure_loaded(descriptor_proto_expand, [descriptor_proto_expand_FileDescriptorSet/2]).
+:- use_module(descriptor_proto_expand, [descriptor_proto_expand_FileDescriptorSet/2]).
 :- use_module(library(readutil), [read_stream_to_codes/2]).
 :- use_module(library(protobufs)).
 :- use_module(library(pcre), [re_replace/4]).

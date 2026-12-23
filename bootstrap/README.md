@@ -57,12 +57,18 @@ This is controlled by the `cmake` flags:
 `descriptor_pb.pl` and `compiler/plugin_pb.pl` files for use
 by `protoc-gen-swipl`.
 * `-DTEST_PROTOBUFS_PROTOC` (default `OFF`) - Run tests that
-require that the protobuf compiler is automatically downloaded
-and that also require the installation of protobufs for
-C++ and Python.
+require the protobuf compiler, which is automatically downloaded.
+Implies `-DBUILD_PROTOBUFS_PROTOC=ON`.
+* `-DTEST_PROTOBUFS_INTEROP` (default `OFF`) - Run the tests in
+`interop` and `demo`. These require the installation of `protoc`
+and protobufs for C++ and Python.
 * `-DUPDATE_PROTOBUFS_PB` (default `OFF`) - Copy the
-files created by `BUILD_PROTOBUFS_PROTOC` into the
-source tree.
+`descriptor_pb.pl` and `compiler/plugin_pb.pl` files created by
+`BUILD_PROTOBUFS_PROTOC` into the source tree. Implies
+`-DBUILD_PROTOBUFS_PROTOC=ON`.
+
+As the compiler is downloaded as a binary, these flags (except for
+`TEST_PROTOBUFS_INTEROP`) are only supported on Linux x86_64.
 
 ### Example of upgrading to new version of `protoc`
 
@@ -223,7 +229,7 @@ find . -depth -name '*protobuf*' -type d | xargs rm -rf && \
 export SWIPL_INSTALL_PREFIX=$HOME/.local && \
 echo y | ../scripts/configure && \
 rm -rf packages/protobufs home/library/ext/protobufs home/doc/packages/examples/protobufs && \
-cmake -DBUILD_PROTOBUFS_PROTOC=ON -DINSTALL_QLF=OFF -DTEST_PROTOBUFS_PROTOC=ON -DUPDATE_PROTOBUFS_PB=ON . && \
+cmake -DBUILD_PROTOBUFS_PROTOC=ON -DTEST_PROTOBUFS_PROTOC=ON -DUPDATE_PROTOBUFS_PB=ON . && \
 ninja -j6 && \
 ctest -j6 --output-on-failure -R 'proto'
 ```
