@@ -194,6 +194,18 @@ endforeach()
 
 add_custom_target(protobufs_bootstrap ALL DEPENDS ${generated})
 
+# Test passing multiple files to a single protoc call and loading the result.
+add_test(NAME "protobufs:protoc_multiple_files"
+  COMMAND ${CMAKE_COMMAND}
+	  "-DSWIPL=$<TARGET_FILE:swipl>"
+	  "-DHOME=${SWIPL_BUILD_HOME}"
+	  "-DPROTOC=${prog_protoc}"
+	  "-DPLUGIN=${prog_protoc_gen_swipl}"
+	  "-DPROTO_DIR=${CMAKE_CURRENT_SOURCE_DIR}/../interop"
+	  "-DPROTOC_INCLUDE=${protoc_include}"
+	  "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/multiple_files"
+	  -P "${CMAKE_CURRENT_SOURCE_DIR}/test_multiple_files.cmake")
+
 # Not part of `ALL`.  Run using `ninja protobufs_initial_bootstrap`.  Note
 # that the Prolog scripts are based on the protobuf descriptors of protoc
 # 3.6.1.  They fail on .proto files that use more recent features.
