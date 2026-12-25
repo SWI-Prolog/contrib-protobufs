@@ -266,7 +266,8 @@ protobuf_parse_from_codes(WireCodes, MessageType0, Term) :-
     % instead use segment_to_term/3 call protobuf_segment_convert/2 to
     % change segments that were guessed incorrectly.
     !,
-    maplist(segment_to_term(MessageType, MaxDepth), Segments, MsgFields),
+    exclude(unknown_field(MessageType), Segments, KnownSegments),
+    maplist(segment_to_term(MessageType, MaxDepth), KnownSegments, MsgFields),
     !, % TODO: remove
     combine_fields(MsgFields, MessageType{}, Term),
     !. % TODO: remove? - but proto_meta might have left choicepoints if loaded twice
@@ -1389,12 +1390,26 @@ segment_to_term(ContextType0, Depth, Segment, FieldAndValue) =>
             resource_error(protobuf_max_depth(MaxDepth))
         ),
         segment_convert(Segment, MsgSegment),
-        maplist(segment_to_term(ContextType, Depth1), MsgSegments, MsgFields),
+        exclude(unknown_field(ContextType), MsgSegments, KnownSegments),
+        maplist(segment_to_term(ContextType, Depth1), KnownSegments, MsgFields),
         combine_fields(MsgFields, ContextType{}, Value)
     ;   convert_segment(Type, ContextType, Tag, Segment, Value)
     ),
     !, % TODO: get rid of this?
     FieldAndValue = field_and_value(FieldName,RepeatOptional,Value).
+
+% Skip fields added by a newer version of the message.  Debug mode keeps
+% them, so field_and_type_error/7 can show them.
+:- if(current_prolog_flag(protobufs_protoc_debug,true)).
+unknown_field(_ContextType, _Segment) :-
+    fail.
+:- else.
+unknown_field(ContextType, Segment) :-
+    proto_meta_message_type(ContextType, _, _),
+    segment_type_tag(Segment, _, Tag),
+    Tag > 0,
+    \+ proto_meta_field_name(ContextType, Tag, _, _).
+:- endif.
 
 nested_segment('TYPE_MESSAGE', Tag, message(Tag, MsgSegments), MsgSegments).
 nested_segment('TYPE_GROUP',   Tag, group(Tag, MsgSegments),   MsgSegments).
