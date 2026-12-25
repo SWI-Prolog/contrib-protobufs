@@ -1378,7 +1378,8 @@ proto_meta_enum_error(ContextType, EnumValue, IntValue) :-
 %       protobuf_segment_message/2 (and thereby avoid the use of protobuf_segment_convert/2)
 segment_to_term(ContextType0, Depth, Segment, FieldAndValue) =>
     segment_type_tag(Segment, _, Tag),
-    field_and_type(ContextType0, Tag, FieldName, _FqnName, ContextType, RepeatOptional, Type),
+    field_and_type(ContextType0, Tag, FieldName, _FqnName, ContextType, Declared, Type),
+    wire_repeat(Declared, Type, Segment, RepeatOptional),
     (   RepeatOptional = repeat_packed
     ->  convert_segment_packed(Type, ContextType, Tag, Segment, Value)
     ;   nested_segment(Type, Tag, MsgSegment, MsgSegments)
@@ -1397,6 +1398,26 @@ segment_to_term(ContextType0, Depth, Segment, FieldAndValue) =>
 
 nested_segment('TYPE_MESSAGE', Tag, message(Tag, MsgSegments), MsgSegments).
 nested_segment('TYPE_GROUP',   Tag, group(Tag, MsgSegments),   MsgSegments).
+
+:- det(wire_repeat/4).
+% Packed and unpacked input are both valid, so go by the wire type.
+wire_repeat(norepeat, _Type, _Segment, RepeatOptional) =>
+    RepeatOptional = norepeat.
+wire_repeat(Declared, Type, Segment, RepeatOptional) =>
+    (   \+ packable_type(Type)
+    ->  RepeatOptional = Declared
+    ;   segment_type_tag(Segment, length_delimited, _)
+    ->  RepeatOptional = repeat_packed
+    ;   RepeatOptional = repeat
+    ).
+
+packable_type(Type) :-
+    \+ unpackable_type(Type).
+
+unpackable_type('TYPE_STRING').
+unpackable_type('TYPE_BYTES').
+unpackable_type('TYPE_MESSAGE').
+unpackable_type('TYPE_GROUP').
 
 % :- det(convert_segment_packed/5). % TODO: "succeeded with a choicepoint"
 %! convert_segment_packed(+Type:atom, +ContextType:atom, +Tag:atom, ?Segment, ?Values) is det.
