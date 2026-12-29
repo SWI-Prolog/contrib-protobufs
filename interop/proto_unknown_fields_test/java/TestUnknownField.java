@@ -1,7 +1,9 @@
- import com.google.protobuf.ByteString;
+import com.google.protobuf.ByteString;
 import com.google.protobuf.Message;
 import com.google.protobuf.TextFormat;
 import com.google.protobuf.UnknownFieldSet;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -46,7 +48,13 @@ public class TestUnknownField {
   }
 
   public static void main(String[] args) throws Exception {
-    // 1. Create message with the additional field.
+    if (args.length < 1) {
+      System.err.println("Usage: java TestUnknownField <wire_file_path>");
+      System.exit(2);
+    }
+    Path wirePath = Path.of(args[0]);
+
+    // 1. Create message with the additional field and write to args[0].
     demo.v2.ItemProto.Item v2Msg =
         demo.v2.ItemProto.Item.newBuilder()
             .setId("SKU-42")
@@ -55,23 +63,27 @@ public class TestUnknownField {
             .build();
 
     byte[] wireBytes = v2Msg.toByteArray();
+    Files.write(wirePath, wireBytes);
 
-    // 2. Parse into the schema without that field.
-    demo.v1.ItemProto.Item v1Msg = demo.v1.ItemProto.Item.parseFrom(wireBytes);
+    // 2. Read back from args[0] into the schema without that field.
+    byte[] diskBytes = Files.readAllBytes(wirePath);
+    demo.v1.ItemProto.Item v1Msg = demo.v1.ItemProto.Item.parseFrom(diskBytes);
 
     // 3. Print both in readable text format, plus unknown fields.
     System.out.println("=== v2 Item (written) ===");
     System.out.print(TextFormat.printer().printToString(v2Msg));
-    System.out.printf("wire_bytes (%dB): %s%n", wireBytes.length, toHex(wireBytes));
+    System.out.printf("file: %s (%dB): %s%n", wirePath, wireBytes.length, toHex(wireBytes));
 
     System.out.println("\n=== v1 Item (read back) ===");
     System.out.print(TextFormat.printer().printToString(v1Msg));
     System.out.println("unknown_fields:");
     printUnknownFields(v1Msg);
 
-    // 4. Verify round-trip preservation on re-serialization.
+    // 4. Re-serialize v1 -> file -> v2 to verify round-trip preservation.
     byte[] reEncoded = v1Msg.toByteArray();
-    demo.v2.ItemProto.Item v2Roundtrip = demo.v2.ItemProto.Item.parseFrom(reEncoded);
+    Files.write(wirePath, reEncoded);
+    demo.v2.ItemProto.Item v2Roundtrip =
+        demo.v2.ItemProto.Item.parseFrom(Files.readAllBytes(wirePath));
 
     System.out.println("\n=== v2 Item after v1 -> v2 round-trip ===");
     System.out.print(TextFormat.printer().printToString(v2Roundtrip));
