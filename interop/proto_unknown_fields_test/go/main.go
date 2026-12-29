@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log"
+	"os"
 
 	"google.golang.org/protobuf/encoding/prototext"
 	"google.golang.org/protobuf/proto"
@@ -79,7 +80,13 @@ func formatUnknownFields(m proto.Message) string {
 }
 
 func main() {
-	// 1. Create message with the additional field.
+	if len(os.Args) < 2 {
+		fmt.Fprintf(os.Stderr, "Usage: %s <wire_file_path>\n", os.Args[0])
+		os.Exit(2)
+	}
+	wirePath := os.Args[1]
+
+	// 1. Create message with the additional field and write to argv[1].
 	v2Msg := &itemv2.Item{
 		Id:       "SKU-42",
 		Quantity: 3,
@@ -90,10 +97,17 @@ func main() {
 	if err != nil {
 		log.Fatalf("marshal v2: %v", err)
 	}
+	if err := os.WriteFile(wirePath, wireBytes, 0o644); err != nil {
+		log.Fatalf("write %s: %v", wirePath, err)
+	}
 
-	// 2. Parse into the schema without that field.
+	// 2. Read back from argv[1] into the schema without that field.
+	diskBytes, err := os.ReadFile(wirePath)
+	if err != nil {
+		log.Fatalf("read %s: %v", wirePath, err)
+	}
 	v1Msg := &itemv1.Item{}
-	if err := proto.Unmarshal(wireBytes, v1Msg); err != nil {
+	if err := proto.Unmarshal(diskBytes, v1Msg); err != nil {
 		log.Fatalf("unmarshal v1: %v", err)
 	}
 
@@ -101,21 +115,28 @@ func main() {
 	opts := prototext.MarshalOptions{Multiline: true, Indent: "  "}
 	fmt.Println("=== v2 Item (written) ===")
 	fmt.Print(opts.Format(v2Msg))
-	fmt.Printf("wire_bytes (%dB): %s\n", len(wireBytes), hex.EncodeToString(wireBytes))
+	fmt.Printf("file: %s (%dB): %s\n", wirePath, len(wireBytes), hex.EncodeToString(wireBytes))
 
 	fmt.Println("\n=== v1 Item (read back) ===")
 	fmt.Print(opts.Format(v1Msg))
 	fmt.Println("unknown_fields:")
 	fmt.Print(formatUnknownFields(v1Msg))
 
-	// 4. Verify round-trip preservation on re-serialization.
+	// 4. Re-serialize v1 -> file -> v2 to verify round-trip preservation.
 	reEncoded, err := proto.Marshal(v1Msg)
 	if err != nil {
 		log.Fatalf("marshal v1: %v", err)
 	}
+	if err := os.WriteFile(wirePath, reEncoded, 0o644); err != nil {
+		log.Fatalf("write roundtrip %s: %v", wirePath, err)
+	}
+	roundtripBytes, err := os.ReadFile(wirePath)
+	if err != nil {
+		log.Fatalf("read roundtrip %s: %v", wirePath, err)
+	}
 
 	v2Roundtrip := &itemv2.Item{}
-	if err := proto.Unmarshal(reEncoded, v2Roundtrip); err != nil {
+	if err := proto.Unmarshal(roundtripBytes, v2Roundtrip); err != nil {
 		log.Fatalf("unmarshal roundtrip: %v", err)
 	}
 

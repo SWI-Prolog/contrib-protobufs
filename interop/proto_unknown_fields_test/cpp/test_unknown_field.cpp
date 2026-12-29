@@ -1,5 +1,6 @@
 #include <cassert>
 #include <cstdint>
+#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -29,6 +30,35 @@ std::string FormatText(const google::protobuf::Message& msg) {
     out.pop_back();
   }
   return out;
+}
+
+void WriteFile(const std::string& path, const std::string& data) {
+  std::ofstream out(path, std::ios::binary | std::ios::trunc);
+  if (!out) {
+    std::cerr << "Failed to open file for writing: " << path << '\n';
+    std::exit(1);
+  }
+  out.write(data.data(), static_cast<std::streamsize>(data.size()));
+  if (!out) {
+    std::cerr << "Failed to write file: " << path << '\n';
+    std::exit(1);
+  }
+}
+
+std::string ReadFile(const std::string& path) {
+  std::ifstream in(path, std::ios::binary | std::ios::ate);
+  if (!in) {
+    std::cerr << "Failed to open file for reading: " << path << '\n';
+    std::exit(1);
+  }
+  const auto size = in.tellg();
+  std::string data(static_cast<std::size_t>(size), '\0');
+  in.seekg(0);
+  if (size > 0 && !in.read(data.data(), size)) {
+    std::cerr << "Failed to read file: " << path << '\n';
+    std::exit(1);
+  }
+  return data;
 }
 
 void PrintUnknownFields(const google::protobuf::Message& msg) {
@@ -67,8 +97,14 @@ void PrintUnknownFields(const google::protobuf::Message& msg) {
 
 }  // namespace
 
-int main() {
-  // 1. Create message with the additional field.
+int main(int argc, char* argv[]) {
+  if (argc < 2) {
+    std::cerr << "Usage: " << argv[0] << " <wire_file_path>\n";
+    return 2;
+  }
+  const std::string wire_path = argv[1];
+
+  // 1. Create message with the additional field and write to argv[1].
   demo::v2::Item v2_msg;
   v2_msg.set_id("SKU-42");
   v2_msg.set_quantity(3);
@@ -76,27 +112,31 @@ int main() {
 
   std::string wire_bytes;
   assert(v2_msg.SerializeToString(&wire_bytes));
+  WriteFile(wire_path, wire_bytes);
 
-  // 2. Parse into the schema without that field.
+  // 2. Read back from argv[1] into the schema without that field.
+  const std::string disk_bytes = ReadFile(wire_path);
   demo::v1::Item v1_msg;
-  assert(v1_msg.ParseFromString(wire_bytes));
+  assert(v1_msg.ParseFromString(disk_bytes));
 
   // 3. Print both in readable text format, plus unknown fields.
   std::cout << "=== v2 Item (written) ===\n"
             << FormatText(v2_msg) << '\n'
-            << "wire_bytes (" << wire_bytes.size() << "B): " << HexEncode(wire_bytes) << '\n';
+            << "file: " << wire_path << " (" << wire_bytes.size()
+            << "B): " << HexEncode(wire_bytes) << '\n';
 
   std::cout << "\n=== v1 Item (read back) ===\n"
             << FormatText(v1_msg) << '\n'
             << "unknown_fields:\n";
   PrintUnknownFields(v1_msg);
 
-  // 4. Verify round-trip preservation on re-serialization.
+  // 4. Re-serialize v1 -> file -> v2 to verify round-trip preservation.
   std::string re_encoded;
   assert(v1_msg.SerializeToString(&re_encoded));
+  WriteFile(wire_path, re_encoded);
 
   demo::v2::Item v2_roundtrip;
-  assert(v2_roundtrip.ParseFromString(re_encoded));
+  assert(v2_roundtrip.ParseFromString(ReadFile(wire_path)));
 
   std::cout << "\n=== v2 Item after v1 -> v2 round-trip ===\n"
             << FormatText(v2_roundtrip) << '\n';

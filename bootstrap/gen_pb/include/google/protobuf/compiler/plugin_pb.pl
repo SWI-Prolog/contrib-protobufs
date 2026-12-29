@@ -7,10 +7,10 @@
 :-encoding(utf8).
 :-multifile protobufs:protoc_gen_swipl_version/2.
 protobufs:protoc_gen_swipl_version(plugin_pb,[0,9,2]).
-plugin_pb:swi_prolog_version('11.1.0-66-g858d7d4a9-DIRTY').
+plugin_pb:swi_prolog_version('11.1.2-146-g849f285e3-DIRTY').
 plugin_pb:protoc_version(7,36,2).
 plugin_pb:prototoc_gen_swipl_args([]).
-plugin_pb:protoc_run_time('2026-12-01T17:47:17+0000','2026-12-01T09:47:17-0800').
+plugin_pb:protoc_run_time('2026-12-29T18:43:33+0000','2026-12-29T10:43:33-0800').
 plugin_pb:file_to_generate(["google/protobuf/compiler/plugin.proto"]).
 
 :- multifile
@@ -40,7 +40,7 @@ plugin_pb:file_to_generate(["google/protobuf/compiler/plugin.proto"]).
 %  package("google.protobuf.compiler") name("google/protobuf/compiler/plugin.proto") dependency(["google/protobuf/descriptor.proto"])
 % expand_file_dependency(file="google/protobuf/compiler/plugin.proto",dependency="google/protobuf/descriptor.proto")
 % abs:expand_file_dependency(file='/home/peter/src/swipl-devel/build.gcc/packages/protobufs/bootstrap/google/protobuf/compiler/plugin.proto',dependency='/home/peter/src/swipl-devel/build.gcc/packages/protobufs/bootstrap/google/protobuf/descriptor.proto')-rel='../descriptor.proto'
-:- ensure_loaded('..'/descriptor_pb).  % 'google/protobuf/compiler' '../descriptor_pb'
+:- ensure_loaded('../descriptor_pb').  % 'google/protobuf/compiler' '../descriptor_pb'
 protobufs:proto_meta_package('.google.protobuf.compiler','google/protobuf/compiler/plugin.proto','.google.protobuf.FileOptions'{cc_enable_arenas:true,cc_generic_services:false,csharp_namespace:"Google.Protobuf.Compiler",deprecated:false,go_package:"google.golang.org/protobuf/types/pluginpb",java_generate_equals_and_hash:false,java_generic_services:false,java_multiple_files:false,java_outer_classname:"PluginProtos",java_package:"com.google.protobuf.compiler",java_string_check_utf8:false,objc_class_prefix:"",optimize_for:"SPEED",php_class_prefix:"",php_metadata_namespace:"",php_namespace:"",py_generic_services:false,ruby_package:"",swift_prefix:"",uninterpreted_option:[]}).
 protobufs:proto_meta_normalize('.google.protobuf.compiler.Version','.google.protobuf.compiler.Version').
 protobufs:proto_meta_normalize('google.protobuf.compiler.Version','.google.protobuf.compiler.Version').
