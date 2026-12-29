@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+package demo.v1;
+
+option java_package = "demo.v1";
+option java_outer_classname = "ItemProto";
+
+message Item {
+  string id = 1;
+  int32 quantity = 2;
+}
