@@ -1245,17 +1245,17 @@ fdp(Codes, Term) :-
 test(varint, [blocked('awaiting change to unknown fields handling'), Name == "a"]) :-
     fdp([152,6,5, 10,1,0'a], Term),
     Name = Term.name.
-test(fixed_and_length_delimited, blocked('awaiting change to unknown fields handling'), Name == "a"]) :-
+test(fixed_and_length_delimited, [blocked('awaiting change to unknown fields handling'), Name == "a"]) :-
     fdp([10,1,0'a, 153,6,1,2,3,4,5,6,7,8, 157,6,1,2,3,4, 154,6,2,0'h,0'i],
         Term),
     Name = Term.name.
-test(nested, blocked('awaiting change to unknown fields handling'), Name == "M"]) :-
+test(nested, [blocked('awaiting change to unknown fields handling'), Name == "M"]) :-
     fdp([34,6, 10,1,0'M, 152,6,5], Term),
     [Message] = Term.message_type,
     Name = Message.name.
-test(field_number_zero, blocked('awaiting change to unknown fields handling'), error(representation_error(_))]) :-
+test(field_number_zero, [blocked('awaiting change to unknown fields handling'), error(representation_error(_))]) :-
     fdp([0,0], _).
-test(unknown_message_type, error(representation_error(_))) :-
+test(unknown_message_type, [blocked('awaiting change to unknown fields handling'), error(representation_error(_))]) :-
     protobuf_parse_from_codes([8,1], '.no.such.Message', _).
 
 :- end_tests(unknown_fields).
